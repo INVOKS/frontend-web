@@ -1,4 +1,4 @@
-import { DetailRuanganData } from "@/lib/peminjaman-data";
+import { DetailRuanganData } from "@/types/peminjaman";
 
 type Props = {
   data: DetailRuanganData;

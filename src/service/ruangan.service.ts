@@ -2,8 +2,16 @@
  * Service untuk operasi Ruangan, Gedung, dan Fasilitas
  */
 
-import apiClient from "./apiClient";
+import apiClient from "@/lib/apiClient";
 import { Facility } from "@/types/ruangan";
+
+export interface RoomFacilityRelation {
+  id: number;
+  roomId: number;
+  facilityId: number;
+  quantity: number;
+  facility: Facility | null;
+}
 
 export interface RoomBackendData {
   id: number;
@@ -13,15 +21,17 @@ export interface RoomBackendData {
   floor: string;
   capacityMin: number;
   capacityMax: number;
-  description?: string;
-  imageUrl?: string;
+  description?: string | null;
+  imageUrl?: string | null;
   status: "available" | "borrowed" | "maintenance";
   isActive: boolean;
   building?: {
     id: number;
     name: string;
-  };
-  facilities?: Facility[];
+    code?: string | null;
+    isActive?: boolean;
+  } | null;
+  roomFacilities?: RoomFacilityRelation[];
 }
 
 export interface BuildingBackendData {
@@ -99,9 +109,12 @@ export const ruanganService = {
   /**
    * Mengatur daftar fasilitas pada suatu ruangan
    */
-  setRoomFacilities: async (roomId: number | string, facilityIds: number[]) => {
+  setRoomFacilities: async (
+    roomId: number | string,
+    facilities: Array<{ facilityId: number; quantity: number }>
+  ) => {
     return apiClient.put<{ message: string }>(`/rooms/${roomId}/facilities`, {
-      facilityIds,
+      facilities,
     });
   },
 
@@ -117,6 +130,13 @@ export const ruanganService = {
    */
   getFacilities: async () => {
     return apiClient.get<Facility[]>("/facilities");
+  },
+
+  /**
+   * Menambah master fasilitas baru
+   */
+  createFacility: async (payload: { name: string; icon?: string; description?: string }) => {
+    return apiClient.post<Facility>("/facilities", payload);
   },
 };
 

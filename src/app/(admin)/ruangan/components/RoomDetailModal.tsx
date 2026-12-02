@@ -4,7 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { FaPencilAlt, FaTimes, FaTrashAlt } from "react-icons/fa";
-import { Ruangan } from "@/lib/ruangan-data";
+import { Ruangan } from "@/types/ruangan";
 
 export type RoomDetailModalProps = {
   room: Ruangan | null;
@@ -91,14 +91,14 @@ export default function RoomDetailModal({
         aria-labelledby="room-detail-modal-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full max-w-[860px] max-h-[92vh] flex-col overflow-y-auto rounded-[24px] bg-white p-7 sm:p-9 md:p-10 shadow-2xl transition-all duration-200 focus:outline-none"
+        className="relative flex w-full max-w-[840px] flex-col rounded-[24px] bg-white p-6 sm:p-7 shadow-2xl transition-all duration-200 focus:outline-none"
       >
         {/* Tombol Tutup (X) di pojok kanan atas */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup detail ruangan"
-          className="absolute right-6 top-6 rounded-full p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors focus:outline-none cursor-pointer"
+          className="absolute right-5 top-5 rounded-full p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors focus:outline-none cursor-pointer"
         >
           <FaTimes className="size-5" aria-hidden="true" />
         </button>
@@ -106,20 +106,20 @@ export default function RoomDetailModal({
         {/* ── Judul Ruangan di Tengah Sesuai Desain ── */}
         <h2
           id="room-detail-modal-title"
-          className="text-center text-2xl font-bold tracking-tight text-black sm:text-3xl mb-6"
+          className="text-center text-2xl font-bold tracking-tight text-black sm:text-[26px] mb-4"
         >
           {room.nama || room.name}
         </h2>
 
         {/* ── Layout 2 Kolom ── */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-7">
           {/* Kolom Kiri: Foto Ruangan & Deskripsi */}
           <div className="flex flex-col">
             {/* Foto Ruangan */}
-            <div className="relative h-[250px] w-full overflow-hidden rounded-[18px] bg-gray-100 sm:h-[280px]">
+            <div className="relative h-[200px] w-full overflow-hidden rounded-[16px] bg-gray-100 sm:h-[220px]">
               <Image
                 src={room.gambar || room.imageUrl || "/images/ruangan.jpg"}
-                alt={room.nama || room.name}
+                alt={room.nama || room.name || "Ruangan"}
                 fill
                 sizes="(max-width: 768px) 100vw, 420px"
                 className="object-cover"
@@ -128,12 +128,12 @@ export default function RoomDetailModal({
             </div>
 
             {/* Heading Deskripsi */}
-            <h3 className="mt-5 mb-2 font-bold text-base text-black">
+            <h3 className="mt-3.5 mb-1.5 font-bold text-sm sm:text-base text-black">
               Deskripsi Ruangan
             </h3>
 
             {/* Kotak Deskripsi */}
-            <div className="min-h-[100px] rounded-[14px] border border-gray-300 bg-white p-4">
+            <div className="min-h-[76px] rounded-[12px] border border-gray-300 bg-white p-3">
               <p className="text-[13px] leading-relaxed text-black">
                 {room.deskripsi}
               </p>
@@ -143,12 +143,12 @@ export default function RoomDetailModal({
           {/* Kolom Kanan: Informasi, Fasilitas & Tombol Aksi */}
           <div className="flex flex-col">
             {/* Heading Informasi Ruangan */}
-            <h3 className="mb-2 font-bold text-base text-black">
+            <h3 className="mb-1.5 font-bold text-sm sm:text-base text-black">
               Informasi Ruangan
             </h3>
 
             {/* Kotak Informasi */}
-            <div className="flex flex-col gap-2 rounded-[14px] border border-gray-300 bg-white p-4 text-[13px] text-black">
+            <div className="flex flex-col gap-1.5 rounded-[12px] border border-gray-300 bg-white p-3 text-[13px] text-black">
               <div>
                 Gedung: {room.gedung}
               </div>
@@ -161,19 +161,19 @@ export default function RoomDetailModal({
             </div>
 
             {/* Heading Fasilitas */}
-            <h3 className="mt-5 mb-2 font-bold text-base text-black">
+            <h3 className="mt-3.5 mb-1.5 font-bold text-sm sm:text-base text-black">
               Fasilitas Ruangan
             </h3>
 
             {/* Kotak Fasilitas (Gaya Timeline) */}
-            <div className="rounded-[14px] border border-gray-300 bg-white p-4">
+            <div className="rounded-[12px] border border-gray-300 bg-white p-3">
               <div className="flex flex-col">
                 {room.fasilitas.map((item, index) => {
                   const isLast = index === room.fasilitas.length - 1;
                   return (
                     <div
                       key={`${item}-${index}`}
-                      className="relative flex items-start gap-3 pb-3 last:pb-0"
+                      className="relative flex items-start gap-3 pb-2 last:pb-0"
                     >
                       {/* Garis vertikal timeline penghubung */}
                       {!isLast && (
@@ -198,13 +198,13 @@ export default function RoomDetailModal({
             </div>
 
             {/* Tombol Aksi (Edit Hijau & Hapus Merah) */}
-            <div className="mt-6 flex items-center justify-end gap-3.5">
+            <div className="mt-4 flex items-center justify-end gap-3">
               {/* Tombol Edit */}
               <button
                 type="button"
                 onClick={handleEditClick}
                 aria-label="Edit ruangan"
-                className="flex size-[48px] items-center justify-center rounded-[14px] bg-[#00A81E] text-white shadow-md transition-all duration-150 hover:bg-[#00921A] active:scale-95 focus:outline-none cursor-pointer"
+                className="flex size-[44px] items-center justify-center rounded-[12px] bg-[#00A81E] text-white shadow-md transition-all duration-150 hover:bg-[#00921A] active:scale-95 focus:outline-none cursor-pointer"
               >
                 <FaPencilAlt className="size-4" aria-hidden="true" />
               </button>
@@ -214,7 +214,7 @@ export default function RoomDetailModal({
                 type="button"
                 onClick={handleDeleteClick}
                 aria-label="Hapus ruangan"
-                className="flex size-[48px] items-center justify-center rounded-[14px] bg-[#C40000] text-white shadow-md transition-all duration-150 hover:bg-[#A80000] active:scale-95 focus:outline-none cursor-pointer"
+                className="flex size-[44px] items-center justify-center rounded-[12px] bg-[#C40000] text-white shadow-md transition-all duration-150 hover:bg-[#A80000] active:scale-95 focus:outline-none cursor-pointer"
               >
                 <FaTrashAlt className="size-4" aria-hidden="true" />
               </button>

@@ -8,6 +8,7 @@ export type StatusPengembalianBarang = "dipinjam" | "dikembalikan";
 
 export interface PeminjamanBarangItem {
   id?: string | number;
+  itemUnitId?: number;
   nama: string;
   kode: string;
   gambar: string;
@@ -26,6 +27,7 @@ export interface DetailRuanganData {
 
 export interface Peminjaman {
   id: string;
+  backendId?: number;
   bookingCode?: string;
   namaPeminjam: string;
   jenis: JenisPeminjaman;

@@ -4,7 +4,7 @@
  */
 
 import { ApiResponse } from "@/types/api";
-import { getStoredToken } from "@/lib/auth";
+import { getStoredToken, clearSession } from "@/lib/auth";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
@@ -79,6 +79,12 @@ async function request<T>(
     }));
 
     if (!res.ok || !data.success) {
+      if (res.status === 401 && typeof window !== "undefined") {
+        clearSession();
+        if (!window.location.pathname.startsWith("/login")) {
+          window.location.href = "/login";
+        }
+      }
       throw new ApiError(
         data.message || `Request gagal dengan status ${res.status}`,
         res.status,
@@ -138,5 +144,22 @@ export const apiClient = {
       body: formData,
     }),
 };
+
+export function getApiErrorMessage(err: unknown, fallback: string): string {
+  if (err && typeof err === "object" && "errors" in err) {
+    const errors = (err as { errors?: Record<string, string> | string[] }).errors;
+    if (Array.isArray(errors) && errors.length > 0) {
+      return errors[0];
+    }
+    if (errors && typeof errors === "object") {
+      const firstVal = Object.values(errors)[0];
+      if (firstVal) return firstVal;
+    }
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return fallback;
+}
 
 export default apiClient;

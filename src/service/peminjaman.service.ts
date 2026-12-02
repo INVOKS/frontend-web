@@ -2,8 +2,18 @@
  * Service untuk operasi Kelola Peminjaman (Ruangan & Barang)
  */
 
-import apiClient from "./apiClient";
+import apiClient from "@/lib/apiClient";
 import { RoomBookingPayload, ItemBorrowingPayload } from "@/types/peminjaman";
+
+export interface BookingSlotResponse {
+  id?: number;
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  startAt?: string;
+  endAt?: string;
+  timeStatus?: "upcoming" | "ongoing" | "completed" | "cancelled";
+}
 
 export interface RoomBookingResponse {
   id: number;
@@ -17,25 +27,44 @@ export interface RoomBookingResponse {
   picName: string;
   picPhone: string;
   status: "booked" | "cancelled";
+  timeStatus?: "upcoming" | "ongoing" | "completed" | "cancelled";
   createdAt: string;
   user?: {
     id: number;
     fullName: string;
     email: string;
-  };
+    phone?: string;
+  } | null;
   room?: {
     id: number;
     name: string;
     floor: string;
+    capacityMin?: number;
+    capacityMax?: number;
     building?: {
+      id?: number;
       name: string;
-    };
-  };
-  slots?: {
-    date: string;
-    startTime: string;
-    endTime: string;
-  }[];
+      code?: string;
+    } | null;
+  } | null;
+  slots?: BookingSlotResponse[];
+}
+
+export interface ItemBorrowingUnitResponse {
+  id: number;
+  itemBorrowingId?: number;
+  itemUnitId: number;
+  inventoryCode: string;
+  unitCode?: string;
+  returnStatus?: "borrowed" | "returned";
+  isOverdue?: boolean;
+  returnedAt?: string | null;
+  item?: {
+    id: number;
+    name: string;
+    imageUrl: string;
+  } | null;
+  slots?: BookingSlotResponse[];
 }
 
 export interface ItemBorrowingResponse {
@@ -46,35 +75,27 @@ export interface ItemBorrowingResponse {
   picName: string;
   picPhone: string;
   status: "booked" | "completed" | "cancelled";
-  completedAt?: string;
+  timeStatus?: "upcoming" | "ongoing" | "completed" | "cancelled";
+  completedAt?: string | null;
   createdAt: string;
   user?: {
     id: number;
     fullName: string;
     email: string;
-  };
-  units?: {
-    id: number;
-    unitCode: string;
-    item?: {
-      id: number;
-      name: string;
-      imageUrl: string;
-    };
-    returnStatus?: "borrowed" | "returned";
-  }[];
-  slots?: {
-    date: string;
-    startTime: string;
-    endTime: string;
-  }[];
+    phone?: string;
+  } | null;
+  units?: ItemBorrowingUnitResponse[];
+  slots?: BookingSlotResponse[];
+}
+
+export interface ReturnUnitItemPayload {
+  itemUnitId: number;
+  returnCondition?: "good" | "damaged" | "maintenance";
+  returnNotes?: string | null;
 }
 
 export interface ReturnItemPayload {
-  unitId?: number;
-  unitCode?: string;
-  condition?: "good" | "damaged" | "lost";
-  notes?: string;
+  units: ReturnUnitItemPayload[];
 }
 
 export const peminjamanService = {

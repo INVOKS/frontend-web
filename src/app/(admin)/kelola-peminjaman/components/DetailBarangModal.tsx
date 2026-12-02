@@ -13,7 +13,7 @@ import {
 import {
   Peminjaman,
   StatusPengembalianBarang,
-} from "@/lib/peminjaman-data";
+} from "@/types/peminjaman";
 
 export type DetailBarangModalProps = {
   data: Peminjaman | null;
@@ -23,7 +23,8 @@ export type DetailBarangModalProps = {
     peminjamanId: string,
     itemIndex: number,
     newStatus: StatusPengembalianBarang
-  ) => void;
+  ) => void | Promise<void>;
+  isSubmitting?: boolean;
 };
 
 const emptySubscribe = () => () => {};
@@ -41,6 +42,7 @@ export default function DetailBarangModal({
   open,
   onClose,
   onStatusChange,
+  isSubmitting = false,
 }: DetailBarangModalProps) {
   const isClient = useIsClient();
   const [openDropdownIdx, setOpenDropdownIdx] = useState<number | null>(null);
@@ -234,12 +236,13 @@ export default function DetailBarangModal({
                         <div className="relative">
                           <button
                             type="button"
+                            disabled={isSubmitting || currentStatus === "dikembalikan"}
                             onClick={() =>
                               setOpenDropdownIdx(
                                 isDropdownOpen ? null : idx
                               )
                             }
-                            className={`flex items-center justify-between gap-2 min-w-[135px] h-[32px] px-3 border rounded text-[11px] font-medium transition-colors bg-white focus:outline-none ${
+                            className={`flex items-center justify-between gap-2 min-w-[135px] h-[32px] px-3 border rounded text-[11px] font-medium transition-colors bg-white focus:outline-none disabled:opacity-70 ${
                               isDropdownOpen
                                 ? "border-gray-800 ring-1 ring-gray-800 text-gray-900"
                                 : "border-gray-300 hover:border-gray-400 text-gray-700"
@@ -248,11 +251,12 @@ export default function DetailBarangModal({
                             <span className="truncate">
                               {displayStatusLabel}
                             </span>
-                            {isDropdownOpen ? (
-                              <FaChevronUp className="text-[10px] text-gray-600 shrink-0" />
-                            ) : (
-                              <FaChevronDown className="text-[10px] text-gray-600 shrink-0" />
-                            )}
+                            {currentStatus !== "dikembalikan" &&
+                              (isDropdownOpen ? (
+                                <FaChevronUp className="text-[10px] text-gray-600 shrink-0" />
+                              ) : (
+                                <FaChevronDown className="text-[10px] text-gray-600 shrink-0" />
+                              ))}
                           </button>
 
                           {/* Menu Dropdown */}

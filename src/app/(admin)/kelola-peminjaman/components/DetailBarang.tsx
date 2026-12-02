@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { PeminjamanBarangItem, StatusPeminjaman } from "@/lib/peminjaman-data";
+import { PeminjamanBarangItem, StatusPeminjaman } from "@/types/peminjaman";
 
 type Props = {
   items: PeminjamanBarangItem[];

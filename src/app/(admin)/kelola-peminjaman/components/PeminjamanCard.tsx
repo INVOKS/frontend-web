@@ -1,5 +1,5 @@
 import { FaCalendarAlt, FaClock } from "react-icons/fa";
-import { Peminjaman } from "@/lib/peminjaman-data";
+import { Peminjaman } from "@/types/peminjaman";
 import DetailRuangan from "./DetailRuangan";
 import DetailBarang from "./DetailBarang";
 

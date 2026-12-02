@@ -1,18 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import RoomCard from "./components/RoomCard";
 import RoomDetailModal from "./components/RoomDetailModal";
 import RoomEditModal from "./components/RoomEditModal";
 import RoomAddModal from "./components/RoomAddModal";
 import { FaPlus } from "react-icons/fa";
 import HeaderTabs from "./components/HeaderTabs";
-import {
-  buildings,
-  Building,
-  Floor,
-  Ruangan,
-} from "@/lib/ruangan-data";
+import { Building, Facility, Floor, Ruangan } from "@/types/ruangan";
+import ruanganService, {
+  BuildingBackendData,
+  RoomBackendData,
+} from "@/service/ruangan.service";
 
 // ─── Helper: Urutkan rooms secara natural berdasarkan nama (B01, B02, …) ──────
 function sortRooms(rooms: Ruangan[]): Ruangan[] {
@@ -23,11 +22,103 @@ function sortRooms(rooms: Ruangan[]): Ruangan[] {
   });
 }
 
+// ─── Helper: Normalisasi ID & Label lantai ────────────────────────────────────
+function normalizeFloor(rawFloor: string): { id: string; label: string; display: string | number } {
+  const trimmed = String(rawFloor || "1").trim();
+  if (trimmed.toLowerCase().includes("basement")) {
+    return { id: "basement", label: "Basement", display: "Basement" };
+  }
+  const num = Number(trimmed);
+  return {
+    id: trimmed,
+    label: `Lantai ${trimmed}`,
+    display: !isNaN(num) && trimmed !== "" ? num : trimmed,
+  };
+}
+
+// ─── Helper: Konversi RoomBackendData -> Ruangan (tipe UI) ────────────────────
+function mapRoomFromBackend(room: RoomBackendData): Ruangan {
+  const floorInfo = normalizeFloor(room.floor);
+  const fasilitasNames = (room.roomFacilities || [])
+    .map((rf) => rf.facility?.name)
+    .filter((name): name is string => Boolean(name));
+
+  return {
+    id: room.id,
+    nama: room.name,
+    name: room.name,
+    roomCode: room.roomCode,
+    gedung: room.building?.name || "",
+    buildingId: room.buildingId,
+    lantai: floorInfo.display,
+    floor: room.floor,
+    kapasitas: room.capacityMax,
+    min: room.capacityMin,
+    max: room.capacityMax,
+    gambar: room.imageUrl || "/images/ruangan.jpg",
+    imageUrl: room.imageUrl || "/images/ruangan.jpg",
+    deskripsi: room.description || "",
+    description: room.description || "",
+    fasilitas: fasilitasNames,
+    status: room.status,
+    isActive: room.isActive,
+  };
+}
+
+// ─── Helper: Kelompokkan Rooms ke dalam Building[] & Floor[] ──────────────────
+function mapBuildingsAndRooms(
+  buildingsData: BuildingBackendData[],
+  roomsData: RoomBackendData[]
+): Building[] {
+  return buildingsData.map((b) => {
+    const roomsInBuilding = roomsData
+      .filter((r) => r.buildingId === b.id)
+      .map(mapRoomFromBackend);
+
+    const floorMap = new Map<string, Floor>();
+    for (const room of roomsInBuilding) {
+      const floorInfo = normalizeFloor(String(room.lantai));
+      const existing = floorMap.get(floorInfo.id);
+      if (existing) {
+        existing.rooms.push(room);
+      } else {
+        floorMap.set(floorInfo.id, {
+          id: floorInfo.id,
+          label: floorInfo.label,
+          rooms: [room],
+        });
+      }
+    }
+
+    const sortedFloors = Array.from(floorMap.values())
+      .map((floor) => ({
+        ...floor,
+        rooms: sortRooms(floor.rooms),
+      }))
+      .sort((a, bFloor) => {
+        if (a.id === "basement") return -1;
+        if (bFloor.id === "basement") return 1;
+        return Number(a.id) - Number(bFloor.id);
+      });
+
+    return {
+      id: b.id,
+      name: b.name,
+      code: b.code,
+      floors: sortedFloors,
+    };
+  });
+}
+
 export default function RuanganPage() {
-  const [buildingList, setBuildingList] = useState<Building[]>(buildings);
-  const [building, setBuilding] = useState<string>("GEDUNG BNI");
+  const [buildingList, setBuildingList] = useState<Building[]>([]);
+  const [facilityMaster, setFacilityMaster] = useState<Facility[]>([]);
+  const [building, setBuilding] = useState<string>("");
   const [selectedFloor, setSelectedFloor] = useState<string>("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Hanya satu modal detail/edit aktif dalam satu waktu
   const [modalState, setModalState] = useState<{
@@ -35,12 +126,82 @@ export default function RuanganPage() {
     room: Ruangan;
   } | null>(null);
 
+  // Ambil data gedung, ruangan, dan master fasilitas dari backend
+  const fetchRuanganData = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const [buildingsRes, roomsRes, facilitiesRes] = await Promise.all([
+        ruanganService.getBuildings(),
+        ruanganService.getRooms(),
+        ruanganService.getFacilities(),
+      ]);
+
+      const buildingsData = buildingsRes.data || [];
+      const roomsData = roomsRes.data || [];
+      const facilitiesData = facilitiesRes.data || [];
+
+      const mapped = mapBuildingsAndRooms(buildingsData, roomsData);
+      setBuildingList(mapped);
+      setFacilityMaster(facilitiesData);
+
+      setBuilding((prev) => {
+        if (prev && mapped.some((b) => b.name === prev)) return prev;
+        return mapped[0]?.name || "";
+      });
+
+      return mapped;
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memuat data ruangan dari server.";
+      setErrorMessage(msg);
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRuanganData();
+  }, [fetchRuanganData]);
+
+  // Helper: cocokkan nama fasilitas teks -> ID master fasilitas (buat baru jika belum ada)
+  const syncRoomFacilities = async (roomId: number | string, facilityNames: string[]) => {
+    const cleanNames = Array.from(
+      new Set(facilityNames.map((n) => n.trim()).filter((n) => n.length >= 2))
+    );
+
+    let currentMaster = [...facilityMaster];
+    const resolvedFacilities: Array<{ facilityId: number; quantity: number }> = [];
+
+    for (const name of cleanNames) {
+      let found = currentMaster.find(
+        (f) => f.name.toLowerCase() === name.toLowerCase()
+      );
+      if (!found) {
+        const createdRes = await ruanganService.createFacility({ name });
+        if (createdRes.data) {
+          found = createdRes.data;
+          currentMaster.push(found);
+        }
+      }
+      if (found) {
+        resolvedFacilities.push({ facilityId: found.id, quantity: 1 });
+      }
+    }
+
+    setFacilityMaster(currentMaster);
+    await ruanganService.setRoomFacilities(roomId, resolvedFacilities);
+  };
+
   const activeBuilding =
     buildingList.find((item) => item.name === building) ?? buildingList[0];
 
-  const visibleFloors = selectedFloor
-    ? activeBuilding.floors.filter((floor) => floor.id === selectedFloor)
-    : activeBuilding.floors;
+  const visibleFloors = activeBuilding
+    ? selectedFloor
+      ? activeBuilding.floors.filter((floor) => floor.id === selectedFloor)
+      : activeBuilding.floors
+    : [];
 
   // Ganti gedung dan reset filter lantai
   const handleBuildingChange = (name: string) => {
@@ -80,169 +241,114 @@ export default function RuanganPage() {
     setModalState(null);
   };
 
-  // Tambah ruangan
-  const handleAddRoom = (newRoom: Ruangan) => {
-    setBuildingList((prevBuildings) => {
-      return prevBuildings.map((currentBuilding) => {
-        const targetBuildingName = newRoom.gedung || building;
+  // Tambah ruangan ke backend
+  const handleAddRoom = async (newRoom: Ruangan, fotoFile?: File | null) => {
+    if (!activeBuilding?.id) {
+      alert("Gedung tidak ditemukan.");
+      return;
+    }
+    if (!fotoFile) {
+      alert("Foto utama ruangan wajib diunggah.");
+      return;
+    }
 
-        const isCurrentBuilding =
-          currentBuilding.name === targetBuildingName ||
-          currentBuilding.name.includes(targetBuildingName) ||
-          targetBuildingName.includes(
-            currentBuilding.name.replace(/^GEDUNG\s+/i, ""),
-          );
+    setIsSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.append("buildingId", String(activeBuilding.id));
+      formData.append(
+        "roomCode",
+        (newRoom.roomCode || newRoom.nama)
+          .trim()
+          .toUpperCase()
+          .replace(/\s+/g, "-")
+          .slice(0, 50)
+      );
+      formData.append("name", newRoom.nama.trim());
+      formData.append("floor", String(newRoom.lantai));
+      formData.append("capacityMin", String(newRoom.min));
+      formData.append("capacityMax", String(newRoom.max));
+      if (newRoom.deskripsi) {
+        formData.append("description", newRoom.deskripsi.trim());
+      }
+      formData.append("image", fotoFile);
 
-        if (!isCurrentBuilding) {
-          return currentBuilding;
-        }
+      const createdRes = await ruanganService.createRoom(formData);
+      const createdId = createdRes.data?.id;
 
-        const targetFloorId = String(newRoom.lantai)
-          .toLowerCase()
-          .includes("basement")
-          ? "basement"
-          : String(newRoom.lantai);
+      if (createdId && newRoom.fasilitas.length > 0) {
+        await syncRoomFacilities(createdId, newRoom.fasilitas);
+      }
 
-        const targetFloorLabel =
-          targetFloorId === "basement"
-            ? "Basement"
-            : `Lantai ${newRoom.lantai}`;
-
-        const targetFloorExists = currentBuilding.floors.some(
-          (floor) => floor.id === targetFloorId,
-        );
-
-        let updatedFloors: Floor[];
-
-        if (targetFloorExists) {
-          updatedFloors = currentBuilding.floors.map((floor) =>
-            floor.id === targetFloorId
-              ? {
-                  ...floor,
-                  rooms: sortRooms([...floor.rooms, newRoom]),
-                }
-              : floor,
-          );
-        } else {
-          const newFloor: Floor = {
-            id: targetFloorId,
-            label: targetFloorLabel,
-            rooms: [newRoom],
-          };
-
-          updatedFloors = [...currentBuilding.floors, newFloor].sort(
-            (floorA, floorB) => {
-              if (floorA.id === "basement") return -1;
-              if (floorB.id === "basement") return 1;
-              return Number(floorA.id) - Number(floorB.id);
-            },
-          );
-        }
-
-        return {
-          ...currentBuilding,
-          floors: updatedFloors,
-        };
-      });
-    });
-
-    setIsAddModalOpen(false);
+      await fetchRuanganData();
+      setIsAddModalOpen(false);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal menambahkan ruangan.";
+      alert(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Simpan hasil edit ruangan
-  const handleSaveRoom = (updatedRoom: Ruangan) => {
-    setBuildingList((prevBuildings) => {
-      return prevBuildings.map((currentBuilding) => {
-        const isCurrentBuilding =
-          currentBuilding.name === updatedRoom.gedung ||
-          currentBuilding.name.includes(updatedRoom.gedung) ||
-          updatedRoom.gedung.includes(
-            currentBuilding.name.replace(/^GEDUNG\s+/i, ""),
-          );
+  // Simpan hasil edit ruangan ke backend
+  const handleSaveRoom = async (updatedRoom: Ruangan, gambarFile?: File | null) => {
+    setIsSubmitting(true);
+    try {
+      if (gambarFile) {
+        const formData = new FormData();
+        formData.append("name", updatedRoom.nama.trim());
+        formData.append("floor", String(updatedRoom.lantai));
+        formData.append("capacityMin", String(updatedRoom.min));
+        formData.append("capacityMax", String(updatedRoom.max));
+        formData.append("description", updatedRoom.deskripsi.trim());
+        formData.append("image", gambarFile);
+        await ruanganService.updateRoom(updatedRoom.id, formData);
+      } else {
+        await ruanganService.updateRoom(updatedRoom.id, {
+          name: updatedRoom.nama.trim(),
+          floor: String(updatedRoom.lantai),
+          capacityMin: updatedRoom.min,
+          capacityMax: updatedRoom.max,
+          description: updatedRoom.deskripsi.trim(),
+        });
+      }
 
-        if (!isCurrentBuilding) {
-          return currentBuilding;
-        }
+      await syncRoomFacilities(updatedRoom.id, updatedRoom.fasilitas);
 
-        // Hapus ruangan dari posisi sebelumnya
-        const cleanFloors = currentBuilding.floors.map((floor) => ({
-          ...floor,
-          rooms: floor.rooms.filter((room) => room.id !== updatedRoom.id),
-        }));
+      const refreshed = await fetchRuanganData();
+      const freshRoom = refreshed
+        ?.flatMap((b) => b.floors)
+        .flatMap((f) => f.rooms)
+        .find((r) => String(r.id) === String(updatedRoom.id));
 
-        // Tentukan lantai tujuan
-        const targetFloorId = String(updatedRoom.lantai)
-          .toLowerCase()
-          .includes("basement")
-          ? "basement"
-          : String(updatedRoom.lantai);
-
-        const targetFloorLabel =
-          targetFloorId === "basement"
-            ? "Basement"
-            : `Lantai ${updatedRoom.lantai}`;
-
-        const targetFloorExists = cleanFloors.some(
-          (floor) => floor.id === targetFloorId,
-        );
-
-        let updatedFloors = cleanFloors;
-
-        if (targetFloorExists) {
-          updatedFloors = cleanFloors.map((floor) =>
-            floor.id === targetFloorId
-              ? {
-                  ...floor,
-                  // ← sort setelah room disisipkan kembali
-                  rooms: sortRooms([...floor.rooms, updatedRoom]),
-                }
-              : floor,
-          );
-        } else {
-          const newFloor: Floor = {
-            id: targetFloorId,
-            label: targetFloorLabel,
-            rooms: [updatedRoom],
-          };
-
-          updatedFloors = [...cleanFloors, newFloor].sort(
-            (floorA, floorB) => {
-              if (floorA.id === "basement") return -1;
-              if (floorB.id === "basement") return 1;
-              return Number(floorA.id) - Number(floorB.id);
-            },
-          );
-        }
-
-        return {
-          ...currentBuilding,
-          floors: updatedFloors,
-        };
+      setModalState({
+        type: "detail",
+        room: freshRoom || updatedRoom,
       });
-    });
-
-    // Setelah save kembali ke modal detail
-    setModalState({
-      type: "detail",
-      room: updatedRoom,
-    });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memperbarui data ruangan.";
+      alert(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  // Hapus ruangan
-  const handleDeleteRoom = (room: Ruangan) => {
-    setBuildingList((prevBuildings) =>
-      prevBuildings.map((currentBuilding) => ({
-        ...currentBuilding,
-        floors: currentBuilding.floors.map((floor) => ({
-          ...floor,
-          rooms: floor.rooms.filter(
-            (currentRoom) => currentRoom.id !== room.id,
-          ),
-        })),
-      })),
-    );
-
-    setModalState(null);
+  // Arsipkan / hapus ruangan di backend
+  const handleDeleteRoom = async (room: Ruangan) => {
+    setIsSubmitting(true);
+    try {
+      await ruanganService.archiveRoom(room.id);
+      await fetchRuanganData();
+      setModalState(null);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal menghapus ruangan.";
+      alert(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -254,65 +360,98 @@ export default function RuanganPage() {
         onChange={handleBuildingChange}
         floorOptions={[
           { value: "", label: "Semua Lantai" },
-          ...activeBuilding.floors.map((f) => ({ value: f.id, label: f.label })),
+          ...(activeBuilding?.floors.map((f) => ({ value: f.id, label: f.label })) || []),
         ]}
         selectedFloor={selectedFloor}
         onFloorChange={setSelectedFloor}
       />
 
       {/* =====================================================
-          LIST LANTAI
+          STATUS LOADING / ERROR / LIST LANTAI
       ===================================================== */}
-      <div
-        key={`${building}-${selectedFloor}`}
-        className="flex flex-col animate-fadeIn"
-      >
-        {visibleFloors.map((floorData) => (
-          <section key={floorData.id} className="w-full">
-            {/* Banner lantai */}
-            <div
-              className="
-                flex
-                h-[30px]
-                w-full
-                items-center
-                justify-center
-                bg-[#FFC400]
-                text-base
-                font-bold
-                text-black
-              "
-            >
-              {floorData.label}
-            </div>
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center py-24 gap-3">
+          <div className="size-8 animate-spin rounded-full border-4 border-[#0672A6] border-t-transparent" />
+          <p className="text-sm font-medium text-gray-500">Memuat data ruangan...</p>
+        </div>
+      ) : errorMessage ? (
+        <div className="flex flex-col items-center justify-center py-24 px-6 text-center gap-4">
+          <p className="text-sm font-medium text-red-600">{errorMessage}</p>
+          <button
+            type="button"
+            onClick={fetchRuanganData}
+            className="rounded-lg bg-[#0672A6] px-5 py-2 text-sm font-semibold text-white hover:brightness-110 transition cursor-pointer"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      ) : visibleFloors.length === 0 ? (
+        <div className="py-24 text-center text-sm text-gray-500">
+          Belum ada ruangan di {building || "gedung ini"}. Klik tombol <strong>+</strong> untuk menambahkan.
+        </div>
+      ) : (
+        <div
+          key={`${building}-${selectedFloor}`}
+          className="flex flex-col animate-fadeIn"
+        >
+          {visibleFloors.map((floorData) => (
+            <section key={floorData.id} className="w-full">
+              {/* Banner lantai */}
+              <div
+                className="
+                  flex
+                  h-[32px]
+                  w-full
+                  items-center
+                  justify-center
+                  bg-[#FFC400]
+                  text-sm
+                  font-bold
+                  text-black
+                "
+              >
+                {floorData.label}
+              </div>
 
-            {/* Grid kartu ruangan */}
-            <div
-              className="
-                grid
-                grid-cols-2
-                gap-8
-                px-8
-                py-[34px]
-                md:grid-cols-3
-                xl:grid-cols-5
-                xl:px-[56px]
-              "
-            >
-              {floorData.rooms.map((room) => (
-                <RoomCard
-                  key={room.id || room.name}
-                  name={room.nama || room.name}
-                  capacityMin={room.min}
-                  capacityMax={room.max}
-                  imageUrl={room.gambar || room.imageUrl}
-                  onClick={() => handleCardClick(room)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
+              {/* Grid kartu ruangan */}
+              <div
+                className="
+                  grid
+                  grid-cols-2
+                  gap-6
+                  px-6
+                  py-6
+                  sm:grid-cols-3
+                  lg:grid-cols-5
+                  lg:gap-7
+                  lg:px-10
+                "
+              >
+                {floorData.rooms.map((room) => (
+                  <RoomCard
+                    key={room.id || room.name}
+                    name={room.nama || room.name || ""}
+                    capacityMin={room.min}
+                    capacityMax={room.max}
+                    imageUrl={room.gambar || room.imageUrl}
+                    onClick={() => handleCardClick(room)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Overlay indikator saat sedang menyimpan ke server */}
+      {isSubmitting && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 backdrop-blur-[1px]">
+          <div className="rounded-xl bg-white px-6 py-4 shadow-xl flex items-center gap-3">
+            <div className="size-5 animate-spin rounded-full border-3 border-[#0672A6] border-t-transparent" />
+            <span className="text-sm font-semibold text-gray-700">Menyimpan perubahan...</span>
+          </div>
+        </div>
+      )}
 
       {/* =====================================================
           TOMBOL TAMBAH

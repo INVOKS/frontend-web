@@ -5,6 +5,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { Eye, EyeOff } from "lucide-react";
+import authService from "@/service/auth.service";
+import { getApiErrorMessage } from "@/lib/apiClient";
 
 const font = Be_Vietnam_Pro({
   subsets: ["latin"],
@@ -37,11 +39,13 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState<string[]>(Array(6).fill(""));
+  const [resetToken, setResetToken] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const { seconds, done: timerDone, restart: restartTimer } = useCountdown(30);
@@ -62,30 +66,79 @@ export default function ForgotPasswordPage() {
   };
 
   // ── Submit handlers ───────────────────────────────────────────────────────
-  const handleSubmitEmail = (e: React.FormEvent) => {
+  const handleSubmitEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStep(2);
-    restartTimer();
+    setError("");
+    setIsSubmitting(true);
+    try {
+      await authService.forgotPassword(email.trim());
+      setOtp(Array(6).fill(""));
+      setStep(2);
+      restartTimer();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Gagal mengirim kode OTP ke email."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSubmitOtp = (e: React.FormEvent) => {
+  const handleResendOtp = async () => {
+    setError("");
+    setIsSubmitting(true);
+    try {
+      await authService.forgotPassword(email.trim());
+      setOtp(Array(6).fill(""));
+      restartTimer();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Gagal mengirim ulang kode OTP."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSubmitOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.some((d) => d === "")) {
       setError("Lengkapi 6 digit kode OTP terlebih dahulu.");
       return;
     }
     setError("");
-    setStep(3);
+    setIsSubmitting(true);
+    try {
+      const res = await authService.verifyResetOtp(email.trim(), otp.join(""));
+      const token = res.data?.resetToken;
+      if (!token) {
+        throw new Error("Token reset kata sandi tidak diterima dari server.");
+      }
+      setResetToken(token);
+      setStep(3);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Kode OTP tidak valid atau sudah kedaluwarsa."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSubmitPassword = (e: React.FormEvent) => {
+  const handleSubmitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
       setError("Kata sandi dan konfirmasi tidak sama.");
       return;
     }
     setError("");
-    setStep(4);
+    setIsSubmitting(true);
+    try {
+      await authService.resetPassword({
+        resetToken,
+        newPassword: password,
+        confirmPassword,
+      });
+      setStep(4);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Gagal menyetel ulang kata sandi."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // ═════════════════════════════════════════════════════════════════════════
@@ -185,11 +238,18 @@ export default function ForgotPasswordPage() {
                 }}
               />
 
+              {error && (
+                <p className="text-red-500" style={{ marginTop: px(10), fontSize: px(16) }}>
+                  {error}
+                </p>
+              )}
+
               {/* Tombol Melanjutkan */}
               <div className="flex justify-center" style={{ marginTop: px(44) }}>
                 <button
                   type="submit"
-                  className="flex items-center justify-center max-w-full bg-[#006199] font-semibold text-white transition hover:bg-[#004f7e]"
+                  disabled={isSubmitting}
+                  className="flex items-center justify-center max-w-full bg-[#006199] font-semibold text-white transition hover:bg-[#004f7e] disabled:opacity-50"
                   style={{
                     width: px(308),
                     height: px(73),
@@ -197,7 +257,7 @@ export default function ForgotPasswordPage() {
                     borderRadius: px(14),
                   }}
                 >
-                  Melanjutkan
+                  {isSubmitting ? "Mengirim..." : "Melanjutkan"}
                 </button>
               </div>
             </form>
@@ -275,12 +335,8 @@ export default function ForgotPasswordPage() {
                 Tidak mendapatkan kode?{" "}
                 <button
                   type="button"
-                  disabled={!timerDone}
-                  onClick={() => {
-                    setOtp(Array(6).fill(""));
-                    setError("");
-                    restartTimer();
-                  }}
+                  disabled={!timerDone || isSubmitting}
+                  onClick={handleResendOtp}
                   className="text-[#1f6feb] underline disabled:opacity-40"
                 >
                   Kirim ulang
@@ -291,7 +347,8 @@ export default function ForgotPasswordPage() {
               <div className="flex justify-center" style={{ marginTop: px(32) }}>
                 <button
                   type="submit"
-                  className="flex items-center justify-center max-w-full bg-[#006199] font-semibold text-white transition hover:bg-[#004f7e]"
+                  disabled={isSubmitting}
+                  className="flex items-center justify-center max-w-full bg-[#006199] font-semibold text-white transition hover:bg-[#004f7e] disabled:opacity-50"
                   style={{
                     width: px(308),
                     height: px(73),
@@ -299,7 +356,7 @@ export default function ForgotPasswordPage() {
                     borderRadius: px(14),
                   }}
                 >
-                  Verifikasi OTP
+                  {isSubmitting ? "Memverifikasi..." : "Verifikasi OTP"}
                 </button>
               </div>
             </form>
@@ -400,7 +457,8 @@ export default function ForgotPasswordPage() {
               <div className="flex justify-center" style={{ marginTop: px(44) }}>
                 <button
                   type="submit"
-                  className="flex items-center justify-center max-w-full bg-[#006199] font-semibold text-white transition hover:bg-[#004f7e]"
+                  disabled={isSubmitting}
+                  className="flex items-center justify-center max-w-full bg-[#006199] font-semibold text-white transition hover:bg-[#004f7e] disabled:opacity-50"
                   style={{
                     width: px(308),
                     height: px(73),
@@ -408,7 +466,7 @@ export default function ForgotPasswordPage() {
                     borderRadius: px(14),
                   }}
                 >
-                  Setel Ulang
+                  {isSubmitting ? "Menyimpan..." : "Setel Ulang"}
                 </button>
               </div>
             </form>

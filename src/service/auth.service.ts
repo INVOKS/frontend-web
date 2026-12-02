@@ -2,7 +2,7 @@
  * Service untuk operasi autentikasi dan akun pengguna/admin
  */
 
-import apiClient from "./apiClient";
+import apiClient from "@/lib/apiClient";
 import { AuthUser, LoginCredentials, RegisterPayload } from "@/types/auth";
 import { ApiResponse } from "@/types/api";
 
@@ -38,6 +38,34 @@ export const authService = {
    */
   getMe: async (): Promise<ApiResponse<{ user: AuthUser }>> => {
     return apiClient.get<{ user: AuthUser }>("/auth/me");
+  },
+
+  /**
+   * Kirim kode OTP reset kata sandi ke email pengguna
+   */
+  forgotPassword: async (email: string) => {
+    return apiClient.post<void>("/auth/forgot-password", { email });
+  },
+
+  /**
+   * Verifikasi kode OTP reset kata sandi dan dapatkan resetToken
+   */
+  verifyResetOtp: async (email: string, otp: string) => {
+    return apiClient.post<{ resetToken: string }>("/auth/verify-reset-otp", {
+      email,
+      otp,
+    });
+  },
+
+  /**
+   * Setel ulang kata sandi menggunakan resetToken
+   */
+  resetPassword: async (payload: {
+    resetToken: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) => {
+    return apiClient.post<void>("/auth/reset-password", payload);
   },
 };
 

@@ -11,13 +11,23 @@ import {
   FaTimes,
   FaTrashAlt,
 } from "react-icons/fa";
-import { Barang } from "@/lib/barang-data";
+import { Barang } from "@/types/barang";
+
+export type BarangUnitChanges = {
+  addedCodes: string[];
+  removedUnitIds: number[];
+};
 
 export type BarangEditModalProps = {
   barang: Barang | null;
   open: boolean;
   onClose: () => void;
-  onSave: (barang: Barang) => void;
+  onSave: (
+    barang: Barang,
+    imageFile: File | null,
+    unitChanges: BarangUnitChanges
+  ) => void | Promise<void>;
+  isSubmitting?: boolean;
 };
 
 const emptySubscribe = () => () => {};
@@ -33,40 +43,58 @@ function useIsClient() {
 type BarangEditFormContentProps = {
   barang: Barang;
   onClose: () => void;
-  onSave: (barang: Barang) => void;
+  onSave: (
+    barang: Barang,
+    imageFile: File | null,
+    unitChanges: BarangUnitChanges
+  ) => void | Promise<void>;
+  isSubmitting?: boolean;
+};
+
+type UnitEntry = {
+  id?: number;
+  code: string;
+  condition?: "good" | "damaged" | "maintenance";
 };
 
 function BarangEditFormContent({
   barang,
   onClose,
   onSave,
+  isSubmitting = false,
 }: BarangEditFormContentProps) {
   const modalBoxRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [nama, setNama] = useState(barang.nama);
-  const [detail, setDetail] = useState(barang.detail);
-  const [spesifikasiItems, setSpesifikasiItems] = useState<string[]>(
-    barang.spesifikasi ? [...barang.spesifikasi] : []
-  );
-  const [newSpecInput, setNewSpecInput] = useState("");
+  const [nama] = useState(barang.nama);
 
   // Kode Barang & Unit List
   const [isKodeDropdownOpen, setIsKodeDropdownOpen] = useState(false);
-  const [kodeList, setKodeList] = useState<string[]>(() => {
-    if (barang.kodeList && barang.kodeList.length > 0) {
-      return [...barang.kodeList];
+  const [unitEntries, setUnitEntries] = useState<UnitEntry[]>(() => {
+    if (barang.units && barang.units.length > 0) {
+      return barang.units
+        .filter((u) => u.isActive !== false)
+        .map((u) => ({
+          id: u.id,
+          code: u.inventoryCode,
+          condition: u.condition,
+        }));
     }
-    return [barang.kodeBarang || "PK_01"];
+    if (barang.kodeList && barang.kodeList.length > 0) {
+      return barang.kodeList.map((code) => ({ code, condition: "good" }));
+    }
+    return [{ code: barang.kodeBarang || "BRG_01", condition: "good" }];
   });
+  const [removedUnitIds, setRemovedUnitIds] = useState<number[]>([]);
   const [activeKode, setActiveKode] = useState<string>(
-    barang.kodeBarang || barang.kodeList?.[0] || "PK_01"
+    barang.kodeBarang || barang.kodeList?.[0] || "BRG_01"
   );
 
   // Foto Barang State
   const [gambarPreview, setGambarPreview] = useState<string>(
     barang.gambar || "/images/Barang E1.png"
   );
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [isHoveringImage, setIsHoveringImage] = useState(false);
 
   // Handle upload file baru langsung
@@ -85,6 +113,7 @@ function BarangEditFormContent({
 
     const objectUrl = URL.createObjectURL(file);
     setGambarPreview(objectUrl);
+    setImageFile(file);
     e.target.value = "";
   };
 
@@ -101,61 +130,62 @@ function BarangEditFormContent({
 
   // Handler Unit / Kode Barang
   const handleUpdateUnit = (index: number, val: string) => {
-    setKodeList((prev) => {
+    setUnitEntries((prev) => {
       const next = [...prev];
-      next[index] = val;
+      if (!next[index]?.id) {
+        next[index] = { ...next[index], code: val };
+      }
       return next;
     });
   };
 
   const handleRemoveUnit = (index: number) => {
-    if (kodeList.length <= 1) {
+    if (unitEntries.length <= 1) {
       alert("Minimal harus ada 1 kode barang.");
       return;
     }
-    setKodeList((prev) => prev.filter((_, i) => i !== index));
-    if (activeKode === kodeList[index]) {
-      setActiveKode(kodeList[index === 0 ? 1 : 0]);
+    const target = unitEntries[index];
+    if (target?.id) {
+      setRemovedUnitIds((prev) =>
+        prev.includes(target.id!) ? prev : [...prev, target.id!]
+      );
+    }
+    const remaining = unitEntries.filter((_, i) => i !== index);
+    setUnitEntries(remaining);
+    if (activeKode === target?.code) {
+      setActiveKode(remaining[0]?.code || "");
     }
   };
 
   const handleAddUnit = () => {
-    const prefix = activeKode.split("_")[0] || "BRG";
-    const nextNum = String(kodeList.length + 1).padStart(2, "0");
+    const prefix = activeKode.split(/[_-]/)[0] || "BRG";
+    const nextNum = String(unitEntries.length + 1).padStart(2, "0");
     const newCode = `${prefix}_${nextNum}`;
-    setKodeList((prev) => [...prev, newCode]);
+    setUnitEntries((prev) => [...prev, { code: newCode, condition: "good" }]);
   };
 
-  // Handler Spesifikasi
-  const handleEditSpec = (index: number, val: string) => {
-    setSpesifikasiItems((prev) => {
-      const next = [...prev];
-      next[index] = val;
-      return next;
-    });
-  };
+  const totalUnitCount = unitEntries.length;
+  const tersediaCount = unitEntries.filter(
+    (u) => !u.condition || u.condition === "good"
+  ).length;
+  const dibookingCount = Math.max(0, totalUnitCount - tersediaCount);
 
-  const handleAddSpecFromInput = () => {
-    const trimmed = newSpecInput.trim();
-    if (!trimmed) return;
-    setSpesifikasiItems((prev) => [...prev, trimmed]);
-    setNewSpecInput("");
-  };
+  const [jumlahUnitInput, setJumlahUnitInput] = useState(String(totalUnitCount));
+  const [tersediaInput, setTersediaInput] = useState(String(tersediaCount));
+  const [dibookingInput, setDibookingInput] = useState(String(dibookingCount));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
-    const cleanedSpecs = spesifikasiItems
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
+    const cleanedEntries = unitEntries
+      .map((u) => ({ ...u, code: u.code.trim() }))
+      .filter((u) => u.code.length > 0);
 
-    if (newSpecInput.trim()) {
-      cleanedSpecs.push(newSpecInput.trim());
-    }
-
-    const cleanedCodes = kodeList
-      .map((k) => k.trim())
-      .filter((k) => k.length > 0);
+    const cleanedCodes = cleanedEntries.map((u) => u.code);
+    const addedCodes = cleanedEntries
+      .filter((u) => !u.id)
+      .map((u) => u.code);
 
     const updatedBarang: Barang = {
       ...barang,
@@ -163,11 +193,9 @@ function BarangEditFormContent({
       kodeBarang: cleanedCodes[0] || activeKode,
       kodeList: cleanedCodes,
       gambar: gambarPreview,
-      detail: detail.trim(),
-      spesifikasi: cleanedSpecs,
     };
 
-    onSave(updatedBarang);
+    onSave(updatedBarang, imageFile, { addedCodes, removedUnitIds });
   };
 
   return (
@@ -183,7 +211,7 @@ function BarangEditFormContent({
         aria-labelledby="barang-edit-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full max-w-[840px] max-h-[92vh] flex-col overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl transition-all duration-200 focus:outline-none sm:p-8 md:p-9"
+        className="relative flex w-full max-w-[720px] flex-col overflow-visible rounded-2xl bg-white p-6 shadow-2xl transition-all duration-200 focus:outline-none sm:p-7"
       >
           {/* Tombol Close (X) */}
           <button
@@ -205,21 +233,21 @@ function BarangEditFormContent({
 
           {/* Form Isi Dua Kolom */}
           <form onSubmit={handleSubmit} className="mt-6">
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
-              {/* Kolom Kiri: Foto & Dropdown Kode Barang */}
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8 items-start">
+              {/* Kolom Kiri: Foto Barang */}
               <div className="flex flex-col">
-                {/* Foto Barang – Bisa diklik untuk ganti atau atur posisi/zoom */}
+                {/* Foto Barang – Bisa diklik untuk ganti */}
                 <div
                   role="button"
                   tabIndex={0}
-                  aria-label="Klik untuk ganti foto atau atur tata letak"
+                  aria-label="Klik untuk ganti foto"
                   onClick={() => fileInputRef.current?.click()}
                   onKeyDown={(e) =>
                     e.key === "Enter" && fileInputRef.current?.click()
                   }
                   onMouseEnter={() => setIsHoveringImage(true)}
                   onMouseLeave={() => setIsHoveringImage(false)}
-                  className="relative w-full aspect-[4/3] max-h-[250px] cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-gray-50 shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006199]"
+                  className="relative w-full aspect-[4/3] max-h-[260px] cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-gray-50 shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006199]"
                 >
                   <Image
                     src={gambarPreview}
@@ -231,7 +259,7 @@ function BarangEditFormContent({
                     unoptimized={gambarPreview.startsWith("data:") || gambarPreview.startsWith("blob:")}
                   />
 
-                  {/* Overlay hover dengan ikon kamera dan edit posisi */}
+                  {/* Overlay hover dengan ikon kamera */}
                   <div
                     className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/45 transition-opacity duration-200"
                     style={{ opacity: isHoveringImage ? 1 : 0 }}
@@ -254,174 +282,158 @@ function BarangEditFormContent({
                 <p className="mt-1.5 text-center text-[11px] text-gray-400">
                   Klik foto untuk ganti • Maks. 5 MB
                 </p>
+              </div>
+
+              {/* Kolom Kanan: Informasi Barang, Kode Barang, & Tombol Simpan */}
+              <div className="flex flex-col">
+                {/* Heading Informasi Barang */}
+                <h3 className="text-sm font-bold text-gray-900 sm:text-base">
+                  Informasi Barang
+                </h3>
+
+                {/* Field Jumlah Unit, Tersedia, Dibooking */}
+                <div className="mt-2.5 space-y-2.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">
+                      Jumlah Unit
+                    </label>
+                    <input
+                      type="text"
+                      value={jumlahUnitInput}
+                      onChange={(e) => setJumlahUnitInput(e.target.value)}
+                      placeholder="Ketik disini"
+                      className="h-[36px] w-full rounded-md border border-gray-300 bg-white px-3 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 focus:border-[#006199]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">
+                      Tersedia
+                    </label>
+                    <input
+                      type="text"
+                      value={tersediaInput}
+                      onChange={(e) => setTersediaInput(e.target.value)}
+                      placeholder="Ketik disini"
+                      className="h-[36px] w-full rounded-md border border-gray-300 bg-white px-3 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 focus:border-[#006199]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">
+                      Dibooking
+                    </label>
+                    <input
+                      type="text"
+                      value={dibookingInput}
+                      onChange={(e) => setDibookingInput(e.target.value)}
+                      placeholder="Ketik disini"
+                      className="h-[36px] w-full rounded-md border border-gray-300 bg-white px-3 text-[13px] text-gray-800 outline-none placeholder:text-gray-400 focus:border-[#006199]"
+                    />
+                  </div>
+                </div>
 
                 {/* Heading Kode Barang */}
-                <h3 className="mt-5 mb-2 text-sm font-bold text-gray-900 sm:text-base">
+                <h3 className="mt-4 mb-2 text-sm font-bold text-gray-900 sm:text-base">
                   Kode Barang
                 </h3>
 
-                {/* Dropdown Kode Barang (Expandable sesuai Image 1 & Image 3) */}
-                <div className="relative w-full">
+                {/* Dropdown Kode Barang (Overlay agar modal tidak melebar / scroll) */}
+                <div className="relative w-full h-[40px]">
                   {!isKodeDropdownOpen ? (
-                    /* Tampilan Tertutup (Sesuai Image 3) */
+                    /* Tampilan Tertutup */
                     <button
                       type="button"
                       onClick={() => setIsKodeDropdownOpen(true)}
-                      className="flex h-[42px] w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-3.5 text-[13px] font-semibold text-gray-800 transition hover:border-gray-400 focus:outline-none"
+                      className="flex h-[40px] w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-3.5 text-[13px] font-semibold text-gray-800 transition hover:border-gray-400 focus:outline-none"
                     >
                       <span>{activeKode}</span>
                       <FaChevronDown className="size-3.5 text-gray-600" />
                     </button>
                   ) : (
-                    /* Tampilan Terbuka (Sesuai Image 1) */
-                    <div className="w-full rounded-lg border border-gray-400 bg-white shadow-sm overflow-hidden animate-fadeIn">
+                    /* Tampilan Terbuka (Floating overlay sesuai desain) */
+                    <div className="absolute left-0 right-0 top-0 z-30 w-full rounded-lg border border-gray-300 bg-white shadow-lg overflow-hidden animate-fadeIn">
                       {/* Header Dropdown */}
                       <button
                         type="button"
                         onClick={() => setIsKodeDropdownOpen(false)}
-                        className="flex h-[40px] w-full items-center justify-between border-b border-gray-300 bg-gray-50/80 px-3.5 text-[13px] font-semibold text-gray-800 transition hover:bg-gray-100"
+                        className="flex h-[36px] w-full items-center justify-between border-b border-gray-200 bg-gray-50/90 px-3.5 text-[12px] font-semibold text-gray-700 transition hover:bg-gray-100"
                       >
-                        <span>Kode Barang</span>
-                        <FaChevronUp className="size-3.5 text-gray-600" />
+                        <span>Daftar Unit ({unitEntries.length})</span>
+                        <FaChevronUp className="size-3 text-gray-600" />
                       </button>
 
                       {/* List Unit / Kode Inventaris */}
-                      <div className="flex flex-col p-2 space-y-2 max-h-[180px] overflow-y-auto">
-                        {kodeList.map((code, index) => (
-                          <div
-                            key={index}
-                            className="flex items-center justify-between gap-2 rounded border border-gray-300 px-3 py-1.5 bg-white"
-                          >
-                            <input
-                              type="text"
-                              value={code}
-                              onChange={(e) =>
-                                handleUpdateUnit(index, e.target.value)
-                              }
-                              placeholder="Kode Inventaris"
-                              className="w-full text-[13px] font-medium text-gray-800 outline-none placeholder:text-gray-400"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveUnit(index)}
-                              title="Hapus unit"
-                              className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                      <div className="flex flex-col divide-y divide-gray-100 max-h-[150px] overflow-y-auto bg-white">
+                        {unitEntries.map((entry, index) => {
+                          const isExisting = Boolean(entry.id);
+                          const isAvailable =
+                            !entry.condition || entry.condition === "good";
+                          return (
+                            <div
+                              key={entry.id ?? `new-${index}`}
+                              className="flex items-center justify-between gap-2 px-3 py-2 bg-white"
                             >
-                              <FaTrashAlt className="size-3.5" />
-                            </button>
-                          </div>
-                        ))}
-
-                        {/* Tombol Tambah Unit */}
-                        <button
-                          type="button"
-                          onClick={handleAddUnit}
-                          className="flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-gray-700 hover:text-[#006199] transition-colors border-t border-gray-100 mt-1"
-                        >
-                          <FaPlus className="size-3" />
-                          <span>Tambah Unit</span>
-                        </button>
+                              <input
+                                type="text"
+                                value={entry.code}
+                                readOnly={isExisting}
+                                title={
+                                  isExisting
+                                    ? "Kode unit tersimpan tidak dapat diubah langsung"
+                                    : "Masukkan kode unit baru"
+                                }
+                                onChange={(e) =>
+                                  handleUpdateUnit(index, e.target.value)
+                                }
+                                placeholder="Kode Inventaris"
+                                className={`min-w-0 flex-1 text-[13px] font-medium outline-none placeholder:text-gray-400 ${
+                                  isExisting
+                                    ? "text-gray-800 bg-transparent"
+                                    : "text-gray-900 border-b border-gray-300 focus:border-[#006199]"
+                                }`}
+                              />
+                              <span
+                                className={`shrink-0 text-[11px] font-semibold ${
+                                  isAvailable
+                                    ? "text-[#16A34A]"
+                                    : "text-[#DC2626]"
+                                }`}
+                              >
+                                {isAvailable ? "Tersedia" : "Dibooking"}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveUnit(index)}
+                                title="Hapus unit"
+                                className="shrink-0 text-gray-500 hover:text-red-600 transition-colors p-1"
+                              >
+                                <FaTrashAlt className="size-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
+
+                      {/* Tombol Tambah Unit */}
+                      <button
+                        type="button"
+                        onClick={handleAddUnit}
+                        className="flex w-full items-center justify-center gap-1.5 border-t border-gray-200 bg-white py-2.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-[#006199] transition-colors"
+                      >
+                        <FaPlus className="size-3" />
+                        <span>Tambah Unit</span>
+                      </button>
                     </div>
                   )}
                 </div>
-              </div>
 
-              {/* Kolom Kanan: Detail, Spesifikasi, & Tombol Simpan */}
-              <div className="flex flex-col">
-                {/* Heading Detail Barang */}
-                <h3 className="mb-2 text-sm font-bold text-gray-900 sm:text-base">
-                  Detail Barang
-                </h3>
-
-                {/* Textarea Detail Barang */}
-                <textarea
-                  value={detail}
-                  onChange={(e) => setDetail(e.target.value)}
-                  placeholder="Detail deskripsi barang..."
-                  rows={3}
-                  className="h-[85px] min-h-[85px] w-full resize-none rounded-lg border border-gray-300 p-3 text-[13px] leading-relaxed text-gray-700 outline-none transition-colors focus:border-[#006199] focus:ring-1 focus:ring-[#006199]"
-                />
-
-                {/* Heading Spesifikasi Barang */}
-                <h3 className="mt-5 mb-2 text-sm font-bold text-gray-900 sm:text-base">
-                  Spesifikasi Barang
-                </h3>
-
-                {/* Kotak Spesifikasi Gaya Timeline dengan Input Persegi (Sesuai Image 1) */}
-                <div className="rounded-lg border border-gray-300 bg-white p-3">
-                  <div className="flex flex-col">
-                    {spesifikasiItems.map((spec, index) => {
-                      const isLast = index === spesifikasiItems.length - 1;
-                      return (
-                        <div
-                          key={index}
-                          className="relative flex items-center gap-3 pb-2.5"
-                        >
-                          {/* Garis Vertikal Timeline */}
-                          <span
-                            className="absolute left-[3.5px] top-[14px] -bottom-2 w-[1px] bg-gray-300"
-                            aria-hidden="true"
-                          />
-                          {/* Bullet Titik Hitam */}
-                          <span
-                            className="relative z-10 size-[8px] shrink-0 rounded-full bg-black"
-                            aria-hidden="true"
-                          />
-                          {/* Input Teks Spesifikasi */}
-                          <input
-                            type="text"
-                            value={spec}
-                            onChange={(e) => handleEditSpec(index, e.target.value)}
-                            className="h-[32px] w-full rounded border border-gray-300 px-3 text-[12px] text-gray-700 outline-none transition-colors focus:border-[#006199]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSpesifikasiItems((prev) =>
-                                prev.filter((_, i) => i !== index)
-                              )
-                            }
-                            className="text-gray-400 hover:text-red-500 p-1"
-                            title="Hapus poin"
-                          >
-                            <FaTimes className="size-3" />
-                          </button>
-                        </div>
-                      );
-                    })}
-
-                    {/* Baris Input "Tambah disini" (Sesuai Image 1) */}
-                    <div className="relative flex items-center gap-3">
-                      <span
-                        className="relative z-10 size-[8px] shrink-0 rounded-full bg-gray-400"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Tambah disini"
-                        value={newSpecInput}
-                        onChange={(e) => setNewSpecInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleAddSpecFromInput();
-                          }
-                        }}
-                        onBlur={handleAddSpecFromInput}
-                        className="h-[32px] w-full rounded border border-gray-300 px-3 text-[12px] text-gray-700 placeholder:text-gray-400 outline-none transition-colors focus:border-[#006199]"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Tombol Simpan Biru (Sesuai Image 1 & Image 3) */}
-                <div className="mt-8 flex justify-end">
+                {/* Tombol Simpan Biru */}
+                <div className="mt-6 flex justify-end">
                   <button
                     type="submit"
-                    className="flex h-[40px] w-[130px] items-center justify-center rounded-lg bg-[#006199] text-base font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#004f7e] hover:shadow active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006199]"
+                    disabled={isSubmitting}
+                    className="flex h-[38px] min-w-[120px] px-5 items-center justify-center rounded-lg bg-[#006199] text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#004f7e] hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006199]"
                   >
-                    Simpan
+                    {isSubmitting ? "Menyimpan..." : "Simpan"}
                   </button>
                 </div>
               </div>
@@ -437,6 +449,7 @@ export default function BarangEditModal({
   open,
   onClose,
   onSave,
+  isSubmitting = false,
 }: BarangEditModalProps) {
   const isClient = useIsClient();
 
@@ -453,10 +466,11 @@ export default function BarangEditModal({
 
   return createPortal(
     <BarangEditFormContent
-      key={barang.id}
+      key={`${barang.id}-${barang.units?.length ?? 0}`}
       barang={barang}
       onClose={onClose}
       onSave={onSave}
+      isSubmitting={isSubmitting}
     />,
     document.body
   );

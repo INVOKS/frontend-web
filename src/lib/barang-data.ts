@@ -1,14 +1,19 @@
-export type KategoriBarang = "ELEKTRONIK" | "FURNITUR";
+export type KategoriBarang = "ELEKTRONIK" | "FURNITUR" | string;
 
 export type Barang = {
-  id: string;
+  id: string | number;
   nama: string;
   kategori: KategoriBarang;
   gambar: string;
+  imageUrl?: string;
   kodeBarang: string;
   kodeList?: string[];
   detail: string;
   spesifikasi: string[];
+  stokTersedia?: number;
+  totalStok?: number;
+  isActive?: boolean;
+  categoryId?: number;
 };
 
 export const initialBarangList: Barang[] = [
