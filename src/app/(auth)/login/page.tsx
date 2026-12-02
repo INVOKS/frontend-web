@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, EyeOff, Eye, AlertCircle, Loader2 } from "lucide-react";
 import { Be_Vietnam_Pro } from "next/font/google";
-import { loginAdmin } from "@/lib/auth";
+import { loginAdmin } from "@/service/auth.service";
 
 const font = Be_Vietnam_Pro({
   subsets: ["latin"],

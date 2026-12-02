@@ -4,18 +4,24 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import authService from "@/service/auth.service";
+import { getApiErrorMessage } from "@/utils/apiClient";
 
 function useCountdown(initial: number) {
   const [seconds, setSeconds] = useState(initial);
   const [running, setRunning] = useState(true);
 
   useEffect(() => {
-    if (!running) return;
-    if (seconds <= 0) {
-      setRunning(false);
-      return;
-    }
-    const id = setTimeout(() => setSeconds((s) => s - 1), 1000);
+    if (!running || seconds <= 0) return;
+    const id = setTimeout(() => {
+      setSeconds((s) => {
+        if (s <= 1) {
+          setRunning(false);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
     return () => clearTimeout(id);
   }, [seconds, running]);
 
@@ -24,7 +30,7 @@ function useCountdown(initial: number) {
     setRunning(true);
   };
 
-  return { seconds, done: !running || seconds === 0, restart };
+  return { seconds, done: !running || seconds <= 0, restart };
 }
 
 export default function UbahKataSandiAdminPage() {
@@ -34,26 +40,30 @@ export default function UbahKataSandiAdminPage() {
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState<string[]>(Array(6).fill(""));
+  const [resetToken, setResetToken] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const { seconds, done: timerDone, restart: restartTimer } = useCountdown(30);
 
   // Otomatis isi email dari session admin jika ada
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("invoks_auth_user");
-      if (raw) {
-        const user = JSON.parse(raw);
-        if (user?.email) setEmail(user.email);
+    Promise.resolve().then(() => {
+      try {
+        const raw = localStorage.getItem("invoks_auth_user");
+        if (raw) {
+          const user = JSON.parse(raw);
+          if (user?.email) setEmail(user.email);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    });
   }, []);
 
   // ── OTP helpers ──
@@ -72,30 +82,79 @@ export default function UbahKataSandiAdminPage() {
   };
 
   // ── Submit Handlers ──
-  const handleSubmitEmail = (e: React.FormEvent) => {
+  const handleSubmitEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    setStep(2);
-    restartTimer();
+    setError("");
+    setIsSubmitting(true);
+    try {
+      await authService.forgotPassword(email.trim());
+      setOtp(Array(6).fill(""));
+      setStep(2);
+      restartTimer();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Gagal mengirim kode OTP ke email."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSubmitOtp = (e: React.FormEvent) => {
+  const handleResendOtp = async () => {
+    setError("");
+    setIsSubmitting(true);
+    try {
+      await authService.forgotPassword(email.trim());
+      setOtp(Array(6).fill(""));
+      restartTimer();
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Gagal mengirim ulang kode OTP."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSubmitOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otp.some((d) => d === "")) {
       setError("Lengkapi 6 digit kode OTP terlebih dahulu.");
       return;
     }
     setError("");
-    setStep(3);
+    setIsSubmitting(true);
+    try {
+      const res = await authService.verifyResetOtp(email.trim(), otp.join(""));
+      const token = res.data?.resetToken;
+      if (!token) {
+        throw new Error("Token reset kata sandi tidak diterima dari server.");
+      }
+      setResetToken(token);
+      setStep(3);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Kode OTP tidak valid atau sudah kedaluwarsa."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleSubmitPassword = (e: React.FormEvent) => {
+  const handleSubmitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
       setError("Kata sandi dan konfirmasi tidak sama.");
       return;
     }
     setError("");
-    setStep(4);
+    setIsSubmitting(true);
+    try {
+      await authService.resetPassword({
+        resetToken,
+        newPassword: password,
+        confirmPassword,
+      });
+      setStep(4);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Gagal menyetel ulang kata sandi."));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -167,12 +226,19 @@ export default function UbahKataSandiAdminPage() {
                 />
               </div>
 
+              {error && (
+                <p className="mt-3 text-sm text-red-500 font-medium">
+                  {error}
+                </p>
+              )}
+
               <div className="mt-8 flex w-full justify-center">
                 <button
                   type="submit"
-                  className="flex h-[52px] w-full max-w-[280px] items-center justify-center rounded-xl bg-[#006199] text-xl font-bold text-white shadow-md transition-all hover:bg-[#004f7e] active:scale-95 cursor-pointer"
+                  disabled={isSubmitting}
+                  className="flex h-[52px] w-full max-w-[280px] items-center justify-center rounded-xl bg-[#006199] text-xl font-bold text-white shadow-md transition-all hover:bg-[#004f7e] active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Melanjutkan
+                  {isSubmitting ? "Mengirim..." : "Melanjutkan"}
                 </button>
               </div>
             </form>
@@ -226,12 +292,8 @@ export default function UbahKataSandiAdminPage() {
                 Tidak mendapatkan kode?{" "}
                 <button
                   type="button"
-                  disabled={!timerDone}
-                  onClick={() => {
-                    setOtp(Array(6).fill(""));
-                    setError("");
-                    restartTimer();
-                  }}
+                  disabled={!timerDone || isSubmitting}
+                  onClick={handleResendOtp}
                   className="font-semibold text-[#006199] underline hover:text-[#004f7e] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Kirim ulang
@@ -241,9 +303,10 @@ export default function UbahKataSandiAdminPage() {
               <div className="mt-7 flex w-full justify-center">
                 <button
                   type="submit"
-                  className="flex h-[52px] w-full max-w-[280px] items-center justify-center rounded-xl bg-[#006199] text-xl font-bold text-white shadow-md transition-all hover:bg-[#004f7e] active:scale-95 cursor-pointer"
+                  disabled={isSubmitting}
+                  className="flex h-[52px] w-full max-w-[280px] items-center justify-center rounded-xl bg-[#006199] text-xl font-bold text-white shadow-md transition-all hover:bg-[#004f7e] active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Verifikasi OTP
+                  {isSubmitting ? "Memverifikasi..." : "Verifikasi OTP"}
                 </button>
               </div>
             </form>
@@ -312,9 +375,10 @@ export default function UbahKataSandiAdminPage() {
               <div className="mt-8 flex w-full justify-center">
                 <button
                   type="submit"
-                  className="flex h-[52px] w-full max-w-[280px] items-center justify-center rounded-xl bg-[#006199] text-xl font-bold text-white shadow-md transition-all hover:bg-[#004f7e] active:scale-95 cursor-pointer"
+                  disabled={isSubmitting}
+                  className="flex h-[52px] w-full max-w-[280px] items-center justify-center rounded-xl bg-[#006199] text-xl font-bold text-white shadow-md transition-all hover:bg-[#004f7e] active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Setel Ulang
+                  {isSubmitting ? "Menyimpan..." : "Setel Ulang"}
                 </button>
               </div>
             </form>

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Barang } from "@/lib/barang-data";
+import { Barang } from "@/types/barang";
 
 type BarangCardProps = {
   barang: Barang;

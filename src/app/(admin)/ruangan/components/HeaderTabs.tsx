@@ -37,7 +37,15 @@ export default function HeaderTabs({
   }, []);
 
   const selectedOption = floorOptions.find((o) => o.value === selectedFloor);
-  const selectedLabel = selectedOption?.label ?? "Semua Lantai";
+  const isDefaultFloor = !selectedFloor || selectedFloor === "";
+  const selectedLabel = isDefaultFloor
+    ? "Pilih lantai"
+    : selectedOption?.label ?? "Pilih lantai";
+
+  const formatBuildingLabel = (name: string) => {
+    const upper = name.trim().toUpperCase();
+    return upper.startsWith("GEDUNG") ? upper : `GEDUNG ${upper}`;
+  };
 
   return (
     <header className="h-[64px] bg-white border-b border-gray-200 flex items-center justify-between px-6 select-none shadow-sm">
@@ -51,7 +59,7 @@ export default function HeaderTabs({
               type="button"
               onClick={() => onChange(tab)}
               className={`
-                h-[36px] px-5 rounded-full text-sm font-bold uppercase transition-all duration-150 cursor-pointer focus:outline-none
+                h-[36px] px-5 rounded-full text-sm font-bold uppercase transition-all duration-150 cursor-pointer focus:outline-none whitespace-nowrap
                 ${
                   isActive
                     ? "bg-[#FFC400] text-black shadow-sm"
@@ -59,7 +67,7 @@ export default function HeaderTabs({
                 }
               `}
             >
-              {tab}
+              {formatBuildingLabel(tab)}
             </button>
           );
         })}
@@ -72,13 +80,15 @@ export default function HeaderTabs({
           <button
             type="button"
             onClick={() => setDropdownOpen((p) => !p)}
-            className="flex items-center gap-2 px-4 h-[34px] rounded-md border border-gray-300 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors focus:outline-none"
+            className="flex items-center justify-between gap-3 min-w-[140px] px-3.5 h-[34px] rounded-lg border border-gray-300 bg-white text-xs font-medium hover:border-gray-400 transition-colors cursor-pointer focus:outline-none"
           >
-            <span>{selectedLabel}</span>
+            <span className={isDefaultFloor ? "text-gray-400" : "text-gray-800 font-semibold"}>
+              {selectedLabel}
+            </span>
             {dropdownOpen ? (
-              <FaChevronUp className="text-gray-500 text-xs" />
+              <FaChevronUp className="text-gray-600 text-[10px]" />
             ) : (
-              <FaChevronDown className="text-gray-500 text-xs" />
+              <FaChevronDown className="text-gray-600 text-[10px]" />
             )}
           </button>
 

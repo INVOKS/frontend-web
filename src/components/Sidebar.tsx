@@ -11,7 +11,7 @@ import {
   FaUserCircle,
 } from "react-icons/fa";
 import { MdLogout } from "react-icons/md";
-import { logout } from "@/lib/auth";
+import { logout } from "@/service/auth.service";
 
 const navigationItems = [
   {

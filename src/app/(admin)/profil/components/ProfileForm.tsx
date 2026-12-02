@@ -32,13 +32,6 @@ export default function ProfileForm({
 
   const cabangOptions = ["Veteran", "Dieng"];
 
-  useEffect(() => {
-    setNamaDepan(initialData.namaDepan);
-    setNamaBelakang(initialData.namaBelakang);
-    setEmail(initialData.email);
-    setCabangVokasi(initialData.cabangVokasi);
-  }, [initialData]);
-
   // Klik di luar dropdown untuk menutup
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
