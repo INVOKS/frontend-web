@@ -9,7 +9,7 @@ import {
   clearSession,
   loginAdmin as loginAdminApi,
   loginUser as loginUserApi,
-} from "@/lib/auth";
+} from "@/service/auth.service";
 
 export function useAuth() {
   const router = useRouter();
@@ -28,7 +28,9 @@ export function useAuth() {
   }, []);
 
   useEffect(() => {
-    refreshAuth();
+    Promise.resolve().then(() => {
+      refreshAuth();
+    });
   }, [refreshAuth]);
 
   // Fungsi Login Admin

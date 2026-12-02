@@ -2,9 +2,8 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { Barang, KategoriBarang } from "@/types/barang";
-import { initialBarangList } from "@/lib/barang-data";
 
-export function useBarang(initialData: Barang[] = initialBarangList) {
+export function useBarang(initialData: Barang[] = []) {
   const [barangList, setBarangList] = useState<Barang[]>(initialData);
   const [activeCategory, setActiveCategory] = useState<KategoriBarang>("ELEKTRONIK");
   const [searchQuery, setSearchQuery] = useState<string>("");

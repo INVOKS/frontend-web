@@ -2,7 +2,7 @@
  * Service untuk operasi Ruangan, Gedung, dan Fasilitas
  */
 
-import apiClient from "@/lib/apiClient";
+import apiClient from "@/utils/apiClient";
 import { Facility } from "@/types/ruangan";
 
 export interface RoomFacilityRelation {

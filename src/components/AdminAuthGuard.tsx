@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getStoredToken } from "@/lib/auth";
+import { getStoredToken } from "@/service/auth.service";
 
 export default function AdminAuthGuard({
   children,
@@ -13,12 +13,14 @@ export default function AdminAuthGuard({
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      router.replace("/login");
-    } else {
-      setIsAuthorized(true);
-    }
+    Promise.resolve().then(() => {
+      const token = getStoredToken();
+      if (!token) {
+        router.replace("/login");
+      } else {
+        setIsAuthorized(true);
+      }
+    });
   }, [router]);
 
   if (isAuthorized === null) {

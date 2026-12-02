@@ -206,7 +206,9 @@ export default function KelolaPeminjamanPage() {
   }, []);
 
   useEffect(() => {
-    fetchPeminjamanData();
+    Promise.resolve().then(() => {
+      void fetchPeminjamanData();
+    });
   }, [fetchPeminjamanData]);
 
   const filteredData = useMemo(() => {

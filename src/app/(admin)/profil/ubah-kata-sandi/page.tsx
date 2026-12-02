@@ -5,19 +5,23 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import authService from "@/service/auth.service";
-import { getApiErrorMessage } from "@/lib/apiClient";
+import { getApiErrorMessage } from "@/utils/apiClient";
 
 function useCountdown(initial: number) {
   const [seconds, setSeconds] = useState(initial);
   const [running, setRunning] = useState(true);
 
   useEffect(() => {
-    if (!running) return;
-    if (seconds <= 0) {
-      setRunning(false);
-      return;
-    }
-    const id = setTimeout(() => setSeconds((s) => s - 1), 1000);
+    if (!running || seconds <= 0) return;
+    const id = setTimeout(() => {
+      setSeconds((s) => {
+        if (s <= 1) {
+          setRunning(false);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
     return () => clearTimeout(id);
   }, [seconds, running]);
 
@@ -26,7 +30,7 @@ function useCountdown(initial: number) {
     setRunning(true);
   };
 
-  return { seconds, done: !running || seconds === 0, restart };
+  return { seconds, done: !running || seconds <= 0, restart };
 }
 
 export default function UbahKataSandiAdminPage() {
@@ -49,15 +53,17 @@ export default function UbahKataSandiAdminPage() {
 
   // Otomatis isi email dari session admin jika ada
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("invoks_auth_user");
-      if (raw) {
-        const user = JSON.parse(raw);
-        if (user?.email) setEmail(user.email);
+    Promise.resolve().then(() => {
+      try {
+        const raw = localStorage.getItem("invoks_auth_user");
+        if (raw) {
+          const user = JSON.parse(raw);
+          if (user?.email) setEmail(user.email);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    });
   }, []);
 
   // ── OTP helpers ──

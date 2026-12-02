@@ -4,7 +4,7 @@
  */
 
 import { ApiResponse } from "@/types/api";
-import { getStoredToken, clearSession } from "@/lib/auth";
+import { getStoredToken, clearSession } from "./session";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";

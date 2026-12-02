@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { Eye, EyeOff } from "lucide-react";
 import authService from "@/service/auth.service";
-import { getApiErrorMessage } from "@/lib/apiClient";
+import { getApiErrorMessage } from "@/utils/apiClient";
 
 const font = Be_Vietnam_Pro({
   subsets: ["latin"],
@@ -22,14 +22,21 @@ function useCountdown(initial: number) {
   const [running, setRunning] = useState(true);
 
   useEffect(() => {
-    if (!running) return;
-    if (seconds <= 0) { setRunning(false); return; }
-    const id = setTimeout(() => setSeconds((s) => s - 1), 1000);
+    if (!running || seconds <= 0) return;
+    const id = setTimeout(() => {
+      setSeconds((s) => {
+        if (s <= 1) {
+          setRunning(false);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
     return () => clearTimeout(id);
   }, [seconds, running]);
 
   const restart = () => { setSeconds(initial); setRunning(true); };
-  return { seconds, done: !running || seconds === 0, restart };
+  return { seconds, done: !running || seconds <= 0, restart };
 }
 
 export default function ForgotPasswordPage() {

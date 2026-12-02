@@ -70,7 +70,9 @@ export function useCache<T>(key: string, options: UseCacheOptions<T> = {}) {
 
   useEffect(() => {
     if (fetchOnMount && fetcher && !isCacheValid(key)) {
-      void refresh(false);
+      Promise.resolve().then(() => {
+        void refresh(false);
+      });
     }
   }, [fetchOnMount, fetcher, key, refresh]);
 

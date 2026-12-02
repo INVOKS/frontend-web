@@ -2,7 +2,7 @@
  * Service untuk operasi data Barang, Kategori, dan Unit Barang
  */
 
-import apiClient from "@/lib/apiClient";
+import apiClient from "@/utils/apiClient";
 import { ItemCategory } from "@/types/barang";
 
 // ─── Tipe response backend untuk 1 unit fisik barang ─────────────────────────

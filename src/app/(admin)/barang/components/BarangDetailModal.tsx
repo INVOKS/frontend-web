@@ -39,12 +39,6 @@ export default function BarangDetailModal({
   const modalBoxRef = useRef<HTMLDivElement>(null);
   const [selectedKode, setSelectedKode] = useState<string>("");
 
-  useEffect(() => {
-    if (barang) {
-      setSelectedKode(barang.kodeBarang || barang.kodeList?.[0] || "");
-    }
-  }, [barang]);
-
   // Kunci scroll body saat modal terbuka
   useEffect(() => {
     if (!open) return;
@@ -85,6 +79,10 @@ export default function BarangDetailModal({
     barang.kodeList && barang.kodeList.length > 0
       ? barang.kodeList
       : [barang.kodeBarang || (isLoadingDetail ? "Memuat kode..." : "-")];
+
+  const currentSelectedKode = kodeOptions.includes(selectedKode)
+    ? selectedKode
+    : kodeOptions[0] || "";
 
   const totalUnit =
     barang.totalStok ??
@@ -186,7 +184,7 @@ export default function BarangDetailModal({
               {/* Dropdown Kode Barang */}
               <div className="relative">
                 <select
-                  value={selectedKode}
+                  value={currentSelectedKode}
                   onChange={(e) => setSelectedKode(e.target.value)}
                   aria-label="Pilih kode barang"
                   className="h-[42px] w-full rounded-lg border border-gray-300 bg-white px-3.5 pr-10 text-[13px] font-semibold text-gray-800 outline-none appearance-none transition-colors focus:border-[#0F5A96] focus:ring-1 focus:ring-[#0F5A96] cursor-pointer"

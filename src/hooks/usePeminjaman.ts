@@ -7,9 +7,8 @@ import {
   StatusPeminjaman,
   StatusPengembalianBarang,
 } from "@/types/peminjaman";
-import { mockPeminjaman } from "@/lib/peminjaman-data";
 
-export function usePeminjaman(initialData: Peminjaman[] = mockPeminjaman) {
+export function usePeminjaman(initialData: Peminjaman[] = []) {
   const [peminjamanList, setPeminjamanList] = useState<Peminjaman[]>(initialData);
   const [activeTab, setActiveTab] = useState<JenisPeminjaman>("ruangan");
   const [statusFilter, setStatusFilter] = useState<StatusPeminjaman | "semua">("mendatang");

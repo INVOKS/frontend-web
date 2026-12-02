@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FaArrowLeft } from "react-icons/fa";
-import { getStoredUser } from "@/lib/auth";
+import { getStoredUser } from "@/service/auth.service";
 import ProfilePhoto from "./components/ProfilePhoto";
 import ProfileForm, { AdminProfileData } from "./components/ProfileForm";
 
@@ -17,23 +17,23 @@ export default function ProfilPage() {
     email: "",
     cabangVokasi: "Veteran",
   });
-  const [adminName, setAdminName] = useState<string>("Admin");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Inisialisasi data profil dari sesi auth
   useEffect(() => {
-    const user = getStoredUser();
-    if (user) {
-      const parts = (user.namaLengkap || "").trim().split(" ");
-      setAdminName(user.namaLengkap || "Admin");
-      setProfileData({
-        namaDepan: parts[0] || "",
-        namaBelakang: parts.slice(1).join(" ") || "",
-        email: user.email || "",
-        cabangVokasi: "Veteran",
-      });
-      if (user.foto) setProfilePhoto(user.foto);
-    }
+    Promise.resolve().then(() => {
+      const user = getStoredUser();
+      if (user) {
+        const parts = (user.namaLengkap || "").trim().split(" ");
+        setProfileData({
+          namaDepan: parts[0] || "",
+          namaBelakang: parts.slice(1).join(" ") || "",
+          email: user.email || "",
+          cabangVokasi: "Veteran",
+        });
+        if (user.foto) setProfilePhoto(user.foto);
+      }
+    });
   }, []);
 
   const handlePhotoChange = (newPhotoUrl: string) => {
@@ -45,7 +45,6 @@ export default function ProfilPage() {
   const handleSaveProfile = (updated: AdminProfileData) => {
     setProfileData(updated);
     const fullNama = `${updated.namaDepan} ${updated.namaBelakang}`.trim();
-    setAdminName(fullNama || "Admin");
     try {
       const currentUser = getStoredUser();
       if (currentUser) {
@@ -95,6 +94,7 @@ export default function ProfilPage() {
         <div className="rounded-[28px] border border-gray-100 bg-white p-8 sm:p-12 shadow-xl transition-all">
           <ProfilePhoto currentPhoto={profilePhoto} onPhotoChange={handlePhotoChange} />
           <ProfileForm
+            key={`${profileData.namaDepan}-${profileData.namaBelakang}-${profileData.email}-${profileData.cabangVokasi}`}
             initialData={profileData}
             onSave={handleSaveProfile}
             onOpenChangePassword={() => router.push("/profil/ubah-kata-sandi")}

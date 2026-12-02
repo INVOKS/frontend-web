@@ -162,7 +162,9 @@ export default function RuanganPage() {
   }, []);
 
   useEffect(() => {
-    fetchRuanganData();
+    Promise.resolve().then(() => {
+      void fetchRuanganData();
+    });
   }, [fetchRuanganData]);
 
   // Helper: cocokkan nama fasilitas teks -> ID master fasilitas (buat baru jika belum ada)
@@ -171,7 +173,7 @@ export default function RuanganPage() {
       new Set(facilityNames.map((n) => n.trim()).filter((n) => n.length >= 2))
     );
 
-    let currentMaster = [...facilityMaster];
+    const currentMaster = [...facilityMaster];
     const resolvedFacilities: Array<{ facilityId: number; quantity: number }> = [];
 
     for (const name of cleanNames) {

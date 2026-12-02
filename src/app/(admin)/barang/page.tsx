@@ -147,7 +147,9 @@ export default function BarangPage() {
   }, []);
 
   useEffect(() => {
-    fetchBarangData();
+    Promise.resolve().then(() => {
+      void fetchBarangData();
+    });
   }, [fetchBarangData]);
 
   // Filter barang sesuai kategori yang aktif

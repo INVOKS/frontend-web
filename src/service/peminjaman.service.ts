@@ -2,7 +2,7 @@
  * Service untuk operasi Kelola Peminjaman (Ruangan & Barang)
  */
 
-import apiClient from "@/lib/apiClient";
+import apiClient from "@/utils/apiClient";
 import { RoomBookingPayload, ItemBorrowingPayload } from "@/types/peminjaman";
 
 export interface BookingSlotResponse {

@@ -29,15 +29,44 @@ function useIsClient() {
   );
 }
 
-export default function BarangAddModal({
-  open,
+export default function BarangAddModal(props: BarangAddModalProps) {
+  const isClient = useIsClient();
+
+  useEffect(() => {
+    if (!props.open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") props.onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [props.open, props.onClose]);
+
+  useEffect(() => {
+    if (!props.open) return;
+    const original = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = original;
+    };
+  }, [props.open]);
+
+  if (!isClient || !props.open) return null;
+
+  return (
+    <BarangAddModalContent
+      key={props.defaultKategori}
+      {...props}
+    />
+  );
+}
+
+function BarangAddModalContent({
   onClose,
   onSave,
   defaultKategori,
   categories = [],
   isSubmitting = false,
 }: BarangAddModalProps) {
-  const isClient = useIsClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [nama, setNama] = useState("");
@@ -48,39 +77,6 @@ export default function BarangAddModal({
   // Foto Barang State
   const [gambarPreview, setGambarPreview] = useState<string>("");
   const [imageFile, setImageFile] = useState<File | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      setNama("");
-      setUnitCodes([""]);
-      setJumlahUnitInput("1");
-      setKategori(defaultKategori);
-      setGambarPreview("");
-      setImageFile(null);
-    }
-  }, [open, defaultKategori]);
-
-  // Handle ESC
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
-
-  // Lock scroll
-  useEffect(() => {
-    if (!open) return;
-    const original = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = original;
-    };
-  }, [open]);
-
-  if (!isClient || !open) return null;
 
   // Upload file foto langsung
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

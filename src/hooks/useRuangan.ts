@@ -2,9 +2,8 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { Building, Ruangan } from "@/types/ruangan";
-import { buildings as defaultBuildings } from "@/lib/ruangan-data";
 
-export function useRuangan(initialBuildings: Building[] = defaultBuildings) {
+export function useRuangan(initialBuildings: Building[] = []) {
   const [buildingList, setBuildingList] = useState<Building[]>(initialBuildings);
   const [selectedBuildingIndex, setSelectedBuildingIndex] = useState<number>(0);
   const [selectedFloorId, setSelectedFloorId] = useState<string>("basement");
