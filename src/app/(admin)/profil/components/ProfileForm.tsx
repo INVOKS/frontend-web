@@ -7,30 +7,45 @@ export type AdminProfileData = {
   namaDepan: string;
   namaBelakang: string;
   email: string;
+  buildingId: number | null;
   cabangVokasi: string;
+};
+
+export type BuildingOption = {
+  id: number;
+  name: string;
 };
 
 type ProfileFormProps = {
   initialData: AdminProfileData;
-  onSave: (data: AdminProfileData) => void;
+  buildingOptions?: BuildingOption[];
+  isSaving?: boolean;
+  onSave: (data: AdminProfileData) => Promise<boolean | void> | boolean | void;
   onOpenChangePassword: () => void;
 };
 
 export default function ProfileForm({
   initialData,
+  buildingOptions = [],
+  isSaving = false,
   onSave,
   onOpenChangePassword,
 }: ProfileFormProps) {
   const [namaDepan, setNamaDepan] = useState(initialData.namaDepan);
   const [namaBelakang, setNamaBelakang] = useState(initialData.namaBelakang);
-  const [email, setEmail] = useState(initialData.email);
+  const [email] = useState(initialData.email);
+  const [buildingId, setBuildingId] = useState<number | null>(initialData.buildingId);
   const [cabangVokasi, setCabangVokasi] = useState(initialData.cabangVokasi);
 
   const [isEditing, setIsEditing] = useState(false);
   const [isCabangOpen, setIsCabangOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const cabangOptions = ["Veteran", "Dieng"];
+  const fallbackOptions: BuildingOption[] = [
+    { id: 1, name: "Veteran" },
+    { id: 2, name: "Dieng" },
+  ];
+  const cabangOptions = buildingOptions.length > 0 ? buildingOptions : fallbackOptions;
 
   // Klik di luar dropdown untuk menutup
   useEffect(() => {
@@ -43,16 +58,19 @@ export default function ProfileForm({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleToggleEditOrSave = () => {
+  const handleToggleEditOrSave = async () => {
     if (isEditing) {
-      // Simpan perubahan
-      onSave({
+      // Simpan perubahan ke backend
+      const result = await onSave({
         namaDepan: namaDepan.trim(),
         namaBelakang: namaBelakang.trim(),
         email: email.trim(),
+        buildingId,
         cabangVokasi,
       });
-      setIsEditing(false);
+      if (result !== false) {
+        setIsEditing(false);
+      }
     } else {
       setIsEditing(true);
     }
@@ -94,9 +112,10 @@ export default function ProfileForm({
           <input
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={!isEditing}
+            disabled
+            readOnly
             placeholder="Ketik disini"
+            title="Email akun tidak dapat diubah melalui halaman ini"
             className="h-[46px] w-full rounded-lg border border-gray-300 px-4 text-sm text-gray-800 placeholder:text-gray-400 outline-none transition focus:border-[#006199] focus:ring-1 focus:ring-[#006199] disabled:bg-gray-50/70 disabled:text-gray-700"
           />
         </div>
@@ -130,19 +149,20 @@ export default function ProfileForm({
                 <div className="flex flex-col divide-y divide-gray-200">
                   {cabangOptions.map((cabang) => (
                     <button
-                      key={cabang}
+                      key={cabang.id}
                       type="button"
                       onClick={() => {
-                        setCabangVokasi(cabang);
+                        setBuildingId(cabang.id);
+                        setCabangVokasi(cabang.name);
                         setIsCabangOpen(false);
                       }}
                       className={`flex h-[44px] w-full items-center px-4 text-sm text-left transition hover:bg-gray-50 ${
-                        cabangVokasi === cabang
+                        (buildingId !== null ? buildingId === cabang.id : cabangVokasi === cabang.name)
                           ? "font-semibold text-[#006199] bg-blue-50/50"
                           : "text-gray-800"
                       }`}
                     >
-                      {cabang}
+                      {cabang.name}
                     </button>
                   ))}
                 </div>
@@ -154,8 +174,9 @@ export default function ProfileForm({
           <div className="mt-3 flex justify-end">
             <button
               type="button"
+              disabled={isSaving}
               onClick={handleToggleEditOrSave}
-              className={`flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-semibold text-white shadow-sm transition active:scale-95 ${
+              className={`flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-semibold text-white shadow-sm transition active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed ${
                 isEditing
                   ? "bg-emerald-600 hover:bg-emerald-700"
                   : "bg-[#006199] hover:bg-[#004f7e]"
@@ -164,7 +185,7 @@ export default function ProfileForm({
               {isEditing ? (
                 <>
                   <FaSave className="size-3" />
-                  <span>Simpan</span>
+                  <span>{isSaving ? "Menyimpan..." : "Simpan"}</span>
                 </>
               ) : (
                 <>

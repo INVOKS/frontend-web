@@ -1,11 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FaArrowLeft } from "react-icons/fa";
 import { getStoredUser } from "@/service/auth.service";
+import profileService, { UserProfileData } from "@/service/profile.service";
+import ruanganService from "@/service/ruangan.service";
+import { getApiErrorMessage } from "@/utils/apiClient";
 import ProfilePhoto from "./components/ProfilePhoto";
-import ProfileForm, { AdminProfileData } from "./components/ProfileForm";
+import ProfileForm, {
+  AdminProfileData,
+  BuildingOption,
+} from "./components/ProfileForm";
+
+type ToastState = {
+  type: "success" | "error";
+  message: string;
+} | null;
 
 export default function ProfilPage() {
   const router = useRouter();
@@ -15,49 +26,181 @@ export default function ProfilPage() {
     namaDepan: "",
     namaBelakang: "",
     email: "",
+    buildingId: null,
     cabangVokasi: "Veteran",
   });
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [buildingOptions, setBuildingOptions] = useState<BuildingOption[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState<boolean>(false);
+  const [toast, setToast] = useState<ToastState>(null);
 
-  // Inisialisasi data profil dari sesi auth
-  useEffect(() => {
-    Promise.resolve().then(() => {
-      const user = getStoredUser();
-      if (user) {
-        const parts = (user.namaLengkap || "").trim().split(" ");
-        setProfileData({
-          namaDepan: parts[0] || "",
-          namaBelakang: parts.slice(1).join(" ") || "",
-          email: user.email || "",
-          cabangVokasi: "Veteran",
-        });
-        if (user.foto) setProfilePhoto(user.foto);
-      }
-    });
+  const showToast = useCallback((type: "success" | "error", message: string) => {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const handlePhotoChange = (newPhotoUrl: string) => {
-    setProfilePhoto(newPhotoUrl);
-    setToastMessage("Foto profil berhasil diperbarui!");
-    setTimeout(() => setToastMessage(null), 3000);
-  };
-
-  const handleSaveProfile = (updated: AdminProfileData) => {
-    setProfileData(updated);
-    const fullNama = `${updated.namaDepan} ${updated.namaBelakang}`.trim();
+  const syncStoredUser = useCallback((profile: UserProfileData) => {
     try {
       const currentUser = getStoredUser();
-      if (currentUser) {
-        localStorage.setItem(
-          "invoks_auth_user",
-          JSON.stringify({ ...currentUser, namaLengkap: fullNama, email: updated.email })
-        );
-      }
+      localStorage.setItem(
+        "invoks_auth_user",
+        JSON.stringify({
+          ...(currentUser || {}),
+          id: profile.id,
+          role: profile.role,
+          fullName: profile.fullName,
+          namaLengkap: profile.fullName,
+          email: profile.email,
+          profileImageUrl: profile.profileImageUrl,
+          foto: profile.profileImageUrl,
+          buildingId: profile.buildingId,
+          gedungId: profile.buildingId,
+        })
+      );
     } catch (e) {
       console.error("Gagal sinkronisasi user:", e);
     }
-    setToastMessage("Data akun berhasil disimpan!");
-    setTimeout(() => setToastMessage(null), 3000);
+  }, []);
+
+  const applyProfileToState = useCallback(
+    (profile: UserProfileData, buildings: BuildingOption[] = []) => {
+      const matchedBuilding =
+        profile.building ||
+        buildings.find((b) => b.id === profile.buildingId) ||
+        null;
+
+      setProfileData({
+        namaDepan: profile.firstName || "",
+        namaBelakang: profile.lastName || "",
+        email: profile.email || "",
+        buildingId: profile.buildingId ?? null,
+        cabangVokasi: matchedBuilding?.name || "Veteran",
+      });
+      setProfilePhoto(profile.profileImageUrl || "/images/avatar.jpg");
+    },
+    []
+  );
+
+  // Ambil data profil terbaru dari backend & daftar gedung/cabang
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadProfile = async () => {
+      // Fallback cepat dari sesi lokal selagi menunggu response backend
+      const cachedUser = getStoredUser();
+      if (cachedUser && isMounted) {
+        const parts = (cachedUser.fullName || cachedUser.namaLengkap || "")
+          .trim()
+          .split(/\s+/);
+        setProfileData({
+          namaDepan: parts[0] || "",
+          namaBelakang: parts.slice(1).join(" ") || "",
+          email: cachedUser.email || "",
+          buildingId: cachedUser.buildingId ?? cachedUser.gedungId ?? null,
+          cabangVokasi: "Veteran",
+        });
+        const cachedPhoto = cachedUser.profileImageUrl || cachedUser.foto;
+        if (cachedPhoto) setProfilePhoto(cachedPhoto);
+      }
+
+      try {
+        const [profileRes, buildingsRes] = await Promise.allSettled([
+          profileService.getProfile(),
+          ruanganService.getBuildings(),
+        ]);
+
+        if (!isMounted) return;
+
+        let loadedBuildings: BuildingOption[] = [];
+        if (buildingsRes.status === "fulfilled" && buildingsRes.value.data) {
+          loadedBuildings = buildingsRes.value.data
+            .filter((b) => b.isActive !== false)
+            .map((b) => ({ id: b.id, name: b.name }));
+          setBuildingOptions(loadedBuildings);
+        }
+
+        if (profileRes.status === "fulfilled" && profileRes.value.data) {
+          const profile = profileRes.value.data;
+          applyProfileToState(profile, loadedBuildings);
+          syncStoredUser(profile);
+        } else if (profileRes.status === "rejected") {
+          showToast(
+            "error",
+            getApiErrorMessage(profileRes.reason, "Gagal memuat data profil dari server.")
+          );
+        }
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
+
+    loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [applyProfileToState, showToast, syncStoredUser]);
+
+  const handlePhotoChange = async (file: Blob, previewUrl: string) => {
+    setIsUploadingPhoto(true);
+    try {
+      const res = await profileService.updateAvatar(file);
+      if (res.data) {
+        setProfilePhoto(res.data.profileImageUrl || previewUrl);
+        syncStoredUser(res.data);
+      } else {
+        setProfilePhoto(previewUrl);
+      }
+      showToast("success", res.message || "Foto profil berhasil diperbarui!");
+    } catch (err: unknown) {
+      showToast(
+        "error",
+        getApiErrorMessage(err, "Gagal mengunggah foto profil ke server.")
+      );
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleSaveProfile = async (updated: AdminProfileData): Promise<boolean> => {
+    const fullName = [updated.namaDepan, updated.namaBelakang]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    if (!fullName) {
+      showToast("error", "Nama depan tidak boleh kosong.");
+      return false;
+    }
+
+    setIsSaving(true);
+    try {
+      const res = await profileService.updateProfile({
+        fullName,
+        firstName: updated.namaDepan,
+        lastName: updated.namaBelakang,
+        buildingId: updated.buildingId,
+      });
+
+      if (res.data) {
+        applyProfileToState(res.data, buildingOptions);
+        syncStoredUser(res.data);
+      } else {
+        setProfileData(updated);
+      }
+
+      showToast("success", res.message || "Data akun berhasil disimpan!");
+      return true;
+    } catch (err: unknown) {
+      showToast(
+        "error",
+        getApiErrorMessage(err, "Gagal menyimpan perubahan profil.")
+      );
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -83,22 +226,45 @@ export default function ProfilPage() {
       </header>
 
       {/* Toast Notifikasi */}
-      {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-lg animate-fadeIn">
-          {toastMessage}
+      {toast && (
+        <div
+          className={`fixed top-6 right-6 z-50 rounded-lg px-5 py-3 text-sm font-semibold text-white shadow-lg animate-fadeIn ${
+            toast.type === "error" ? "bg-red-600" : "bg-emerald-600"
+          }`}
+        >
+          {toast.message}
         </div>
       )}
 
       {/* ══ KARTU PROFIL ══ */}
       <div className="mt-8 mx-auto w-[92%] max-w-[1100px]">
         <div className="rounded-[28px] border border-gray-100 bg-white p-8 sm:p-12 shadow-xl transition-all">
-          <ProfilePhoto currentPhoto={profilePhoto} onPhotoChange={handlePhotoChange} />
-          <ProfileForm
-            key={`${profileData.namaDepan}-${profileData.namaBelakang}-${profileData.email}-${profileData.cabangVokasi}`}
-            initialData={profileData}
-            onSave={handleSaveProfile}
-            onOpenChangePassword={() => router.push("/profil/ubah-kata-sandi")}
-          />
+          {isLoading ? (
+            <div className="flex h-64 items-center justify-center">
+              <div className="flex flex-col items-center gap-3">
+                <div className="size-8 animate-spin rounded-full border-4 border-[#006199] border-t-transparent" />
+                <p className="text-sm font-medium text-gray-500">
+                  Memuat data profil...
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <ProfilePhoto
+                currentPhoto={profilePhoto}
+                onPhotoChange={handlePhotoChange}
+                isUploading={isUploadingPhoto}
+              />
+              <ProfileForm
+                key={`${profileData.namaDepan}-${profileData.namaBelakang}-${profileData.email}-${profileData.buildingId ?? ""}-${profileData.cabangVokasi}`}
+                initialData={profileData}
+                buildingOptions={buildingOptions}
+                isSaving={isSaving}
+                onSave={handleSaveProfile}
+                onOpenChangePassword={() => router.push("/profil/ubah-kata-sandi")}
+              />
+            </>
+          )}
         </div>
       </div>
     </div>

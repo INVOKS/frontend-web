@@ -150,22 +150,26 @@ export default function Sidebar() {
       </div>
 
       {/* Logout */}
-      <div className="px-6 pb-2">
+      <div className="flex justify-center px-6 pb-2">
         <button
           type="button"
           onClick={handleLogout}
           className="
             flex
+            cursor-pointer
             items-center
+            justify-center
             gap-2.5
             rounded-lg
+            px-4
             py-2
             text-base
             font-bold
             text-white
             transition-colors
             duration-150
-            hover:text-white/80
+            hover:bg-white/10
+            hover:text-white/90
             focus:outline-none
           "
         >

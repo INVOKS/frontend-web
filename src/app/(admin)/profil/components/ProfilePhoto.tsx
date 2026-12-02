@@ -6,12 +6,14 @@ import { FaCamera, FaMinus, FaPlus, FaRedo, FaTimes } from "react-icons/fa";
 
 type ProfilePhotoProps = {
   currentPhoto: string;
-  onPhotoChange: (newPhotoUrl: string) => void;
+  onPhotoChange: (file: Blob, previewUrl: string) => Promise<void> | void;
+  isUploading?: boolean;
 };
 
 export default function ProfilePhoto({
   currentPhoto,
   onPhotoChange,
+  isUploading = false,
 }: ProfilePhotoProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -116,8 +118,18 @@ export default function ProfilePhoto({
     ctx.restore();
 
     const croppedUrl = canvas.toDataURL("image/jpeg", 0.92);
-    onPhotoChange(croppedUrl);
-    setIsModalOpen(false);
+    canvas.toBlob(
+      async (blob) => {
+        if (!blob) return;
+        await onPhotoChange(blob, croppedUrl);
+        if (rawImageSrc.startsWith("blob:")) {
+          URL.revokeObjectURL(rawImageSrc);
+        }
+        setIsModalOpen(false);
+      },
+      "image/jpeg",
+      0.92
+    );
   };
 
   return (
@@ -276,10 +288,11 @@ export default function ProfilePhoto({
               </button>
               <button
                 type="button"
+                disabled={isUploading}
                 onClick={handleCropAndApply}
-                className="rounded-lg bg-[#006199] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#004f7e] active:scale-95"
+                className="rounded-lg bg-[#006199] px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#004f7e] active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Terapkan Foto
+                {isUploading ? "Mengunggah..." : "Terapkan Foto"}
               </button>
             </div>
           </div>
