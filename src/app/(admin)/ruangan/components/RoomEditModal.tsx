@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { FaCamera, FaTimes } from "react-icons/fa";
-import { Ruangan } from "@/lib/ruangan-data";
+import { Ruangan } from "@/types/ruangan";
 
 export type RoomEditModalProps = {
   room: Ruangan | null;
   open: boolean;
   onClose: () => void;
-  onSave: (room: Ruangan) => void;
+  onSave: (room: Ruangan, gambarFile?: File | null) => void | Promise<void>;
 };
 
 const emptySubscribe = () => () => {};
@@ -26,7 +26,7 @@ function useIsClient() {
 type RoomEditFormContentProps = {
   room: Ruangan;
   onClose: () => void;
-  onSave: (room: Ruangan) => void;
+  onSave: (room: Ruangan, gambarFile?: File | null) => void | Promise<void>;
 };
 
 function RoomEditFormContent({
@@ -240,7 +240,7 @@ function RoomEditFormContent({
       imageUrl: gambarPreview,
     };
 
-    onSave(updatedRoom);
+    onSave(updatedRoom, gambarFile);
   };
 
   return (
@@ -294,7 +294,7 @@ function RoomEditFormContent({
               >
                 <Image
                   src={gambarPreview}
-                  alt={room.nama || room.name}
+                  alt={room.nama || room.name || "Ruangan"}
                   fill
                   sizes="(max-width: 768px) 100vw, 420px"
                   className="object-cover transition-transform duration-300"

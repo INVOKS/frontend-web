@@ -1,21 +1,31 @@
 "use client";
 
-import { KategoriBarang } from "@/lib/barang-data";
+import { ItemCategory, KategoriBarang } from "@/types/barang";
 
 type HeaderTabsProps = {
   activeTab: KategoriBarang;
   onTabChange: (tab: KategoriBarang) => void;
+  categories?: ItemCategory[];
 };
 
-const TABS: KategoriBarang[] = ["ELEKTRONIK", "FURNITUR"];
+const DEFAULT_TABS: KategoriBarang[] = ["ELEKTRONIK", "FURNITUR"];
 
-export default function HeaderTabs({ activeTab, onTabChange }: HeaderTabsProps) {
+export default function HeaderTabs({
+  activeTab,
+  onTabChange,
+  categories,
+}: HeaderTabsProps) {
+  const tabs: KategoriBarang[] =
+    categories && categories.length > 0
+      ? categories.map((c) => (c.slug || c.code || c.name).toUpperCase())
+      : DEFAULT_TABS;
+
   return (
     <header className="h-[64px] bg-white border-b border-gray-200 flex items-center justify-between px-6 select-none shadow-sm">
       {/* ── Tab Kategori Barang (Kiri) ── */}
       <nav aria-label="Tab Kategori Barang" className="flex items-center gap-1 h-full">
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab;
+        {tabs.map((tab) => {
+          const isActive = activeTab.toUpperCase() === tab.toUpperCase();
           return (
             <button
               key={tab}

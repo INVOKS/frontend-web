@@ -12,29 +12,6 @@ export default function ChangePasswordModal({
   open,
   onClose,
 }: ChangePasswordModalProps) {
-  const [oldPassword, setOldPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
-  const [showOld, setShowOld] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setOldPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setError(null);
-      setSuccess(false);
-      setIsLoading(false);
-    }
-  }, [open]);
-
   // Handle ESC
   useEffect(() => {
     if (!open) return;
@@ -46,6 +23,22 @@ export default function ChangePasswordModal({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  return <ChangePasswordModalContent onClose={onClose} />;
+}
+
+function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [showOld, setShowOld] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

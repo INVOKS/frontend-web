@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import { FaCamera, FaMinus, FaPlus, FaRedo, FaTimes } from "react-icons/fa";
 

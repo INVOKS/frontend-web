@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { FaChevronDown, FaPencilAlt, FaTimes, FaTrashAlt } from "react-icons/fa";
-import { Barang } from "@/lib/barang-data";
+import { Barang } from "@/types/barang";
 
 export type BarangDetailModalProps = {
   barang: Barang | null;
@@ -12,6 +12,8 @@ export type BarangDetailModalProps = {
   onClose: () => void;
   onEdit?: (barang: Barang) => void;
   onDelete?: (barang: Barang) => void;
+  isLoadingDetail?: boolean;
+  isSubmitting?: boolean;
 };
 
 const emptySubscribe = () => () => {};
@@ -30,16 +32,12 @@ export default function BarangDetailModal({
   onClose,
   onEdit,
   onDelete,
+  isLoadingDetail = false,
+  isSubmitting = false,
 }: BarangDetailModalProps) {
   const isClient = useIsClient();
   const modalBoxRef = useRef<HTMLDivElement>(null);
   const [selectedKode, setSelectedKode] = useState<string>("");
-
-  useEffect(() => {
-    if (barang) {
-      setSelectedKode(barang.kodeBarang || barang.kodeList?.[0] || "");
-    }
-  }, [barang]);
 
   // Kunci scroll body saat modal terbuka
   useEffect(() => {
@@ -68,6 +66,7 @@ export default function BarangDetailModal({
   };
 
   const handleDeleteClick = () => {
+    if (isSubmitting) return;
     const isConfirmed = window.confirm(
       `Apakah Anda yakin ingin menghapus barang "${barang.nama}"?`
     );
@@ -79,7 +78,23 @@ export default function BarangDetailModal({
   const kodeOptions =
     barang.kodeList && barang.kodeList.length > 0
       ? barang.kodeList
-      : [barang.kodeBarang || "BRG_01"];
+      : [barang.kodeBarang || (isLoadingDetail ? "Memuat kode..." : "-")];
+
+  const currentSelectedKode = kodeOptions.includes(selectedKode)
+    ? selectedKode
+    : kodeOptions[0] || "";
+
+  const totalUnit =
+    barang.totalStok ??
+    (barang.units && barang.units.length > 0
+      ? barang.units.filter((u) => u.isActive !== false).length
+      : kodeOptions.filter((c) => c && c !== "-").length);
+  const tersediaUnit =
+    barang.stokTersedia ??
+    (barang.units && barang.units.length > 0
+      ? barang.units.filter((u) => u.isActive !== false && u.condition === "good").length
+      : totalUnit);
+  const dibookingUnit = Math.max(0, totalUnit - tersediaUnit);
 
   const modalContent = (
     <div
@@ -94,7 +109,7 @@ export default function BarangDetailModal({
         aria-labelledby="barang-detail-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full max-w-[840px] max-h-[90vh] flex-col overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl transition-all duration-200 focus:outline-none sm:p-8 md:p-9"
+        className="relative flex w-full max-w-[780px] max-h-[90vh] flex-col overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl transition-all duration-200 focus:outline-none sm:p-8 md:p-9"
       >
         {/* Tombol Close (X) */}
         <button
@@ -115,11 +130,10 @@ export default function BarangDetailModal({
         </h2>
 
         {/* Layout Dua Kolom */}
-        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8">
-          {/* Kolom Kiri: Foto & Kode Barang */}
+        <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8 items-start">
+          {/* Kolom Kiri: Foto Barang */}
           <div className="flex flex-col">
-            {/* Foto Barang */}
-            <div className="relative w-full aspect-[4/3] max-h-[250px] overflow-hidden rounded-xl border border-gray-100 bg-gray-50 shadow-xs">
+            <div className="relative w-full aspect-[4/3] max-h-[260px] overflow-hidden rounded-xl border border-gray-100 bg-gray-50 shadow-xs">
               <Image
                 src={barang.gambar || "/images/Barang E1.png"}
                 alt={barang.nama}
@@ -130,86 +144,85 @@ export default function BarangDetailModal({
                 unoptimized={barang.gambar.startsWith("blob:")}
               />
             </div>
-
-            {/* Heading Kode Barang */}
-            <h3 className="mt-5 mb-2 text-sm font-bold text-gray-900 sm:text-base">
-              Kode Barang
-            </h3>
-
-            {/* Dropdown Kode Barang */}
-            <div className="relative">
-              <select
-                value={selectedKode}
-                onChange={(e) => setSelectedKode(e.target.value)}
-                aria-label="Pilih kode barang"
-                className="h-[42px] w-full rounded-lg border border-gray-300 bg-white px-3.5 pr-10 text-[13px] font-semibold text-gray-800 outline-none appearance-none transition-colors focus:border-[#0F5A96] focus:ring-1 focus:ring-[#0F5A96] cursor-pointer"
-              >
-                {kodeOptions.map((code) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>
-              <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-600">
-                <FaChevronDown className="size-3.5" aria-hidden="true" />
-              </div>
-            </div>
           </div>
 
-          {/* Kolom Kanan: Detail, Spesifikasi, & Tombol Aksi */}
-          <div className="flex flex-col">
-            {/* Heading Detail Barang */}
-            <h3 className="mb-2 text-sm font-bold text-gray-900 sm:text-base">
-              Detail Barang
-            </h3>
+          {/* Kolom Kanan: Informasi Barang, Kode Barang, & Tombol Aksi */}
+          <div className="flex flex-col justify-between h-full">
+            <div>
+              {/* Heading Informasi Barang */}
+              <h3 className="text-sm font-bold text-gray-900 sm:text-base">
+                Informasi Barang
+              </h3>
 
-            {/* Kotak Detail Barang */}
-            <div className="min-h-[85px] rounded-lg border border-gray-300 bg-white p-3.5 sm:p-4">
-              <p className="text-[13px] leading-relaxed text-gray-700">
-                {barang.detail}
-              </p>
-            </div>
+              {/* Ringkasan Unit */}
+              <div className="mt-2.5 space-y-2 text-[13px] sm:text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-400">Jumlah Unit</span>
+                  <span className="font-semibold text-gray-900">
+                    {totalUnit} unit
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-400">Tersedia</span>
+                  <span className="font-semibold text-gray-900">
+                    {tersediaUnit} unit
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-gray-400">Dibooking</span>
+                  <span className="font-semibold text-gray-900">
+                    {dibookingUnit} unit
+                  </span>
+                </div>
+              </div>
 
-            {/* Heading Spesifikasi Barang */}
-            <h3 className="mt-5 mb-2 text-sm font-bold text-gray-900 sm:text-base">
-              Spesifikasi Barang
-            </h3>
+              {/* Heading Kode Barang */}
+              <h3 className="mt-5 mb-2 text-sm font-bold text-gray-900 sm:text-base">
+                Kode Barang
+              </h3>
 
-            {/* Kotak Spesifikasi Barang */}
-            <div className="min-h-[140px] rounded-lg border border-gray-300 bg-white p-3.5 sm:p-4">
-              <ul className="space-y-1.5 text-[13px] text-gray-700">
-                {barang.spesifikasi.map((spec, index) => (
-                  <li key={index} className="flex items-start gap-2">
-                    <span
-                      className="mt-[6px] size-[5px] shrink-0 rounded-full bg-gray-700"
-                      aria-hidden="true"
-                    />
-                    <span className="leading-snug">{spec}</span>
-                  </li>
-                ))}
-              </ul>
+              {/* Dropdown Kode Barang */}
+              <div className="relative">
+                <select
+                  value={currentSelectedKode}
+                  onChange={(e) => setSelectedKode(e.target.value)}
+                  aria-label="Pilih kode barang"
+                  className="h-[42px] w-full rounded-lg border border-gray-300 bg-white px-3.5 pr-10 text-[13px] font-semibold text-gray-800 outline-none appearance-none transition-colors focus:border-[#0F5A96] focus:ring-1 focus:ring-[#0F5A96] cursor-pointer"
+                >
+                  {kodeOptions.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+                <div className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-600">
+                  <FaChevronDown className="size-3.5" aria-hidden="true" />
+                </div>
+              </div>
             </div>
 
             {/* Tombol Aksi: Edit & Hapus */}
-            <div className="mt-6 flex items-center justify-end gap-4">
+            <div className="mt-8 flex items-center justify-end gap-3.5">
               {/* Tombol Edit */}
               <button
                 type="button"
                 onClick={handleEditClick}
+                disabled={isSubmitting}
                 aria-label="Edit barang"
-                className="flex size-[48px] items-center justify-center rounded-md bg-[#14A91F] text-white shadow-sm transition-all duration-150 hover:bg-[#118f1a] hover:shadow active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14A91F]"
+                className="flex size-[44px] items-center justify-center rounded-lg bg-[#14A91F] text-white shadow-sm transition-all duration-150 hover:bg-[#118f1a] hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14A91F]"
               >
-                <FaPencilAlt className="size-5" aria-hidden="true" />
+                <FaPencilAlt className="size-4" aria-hidden="true" />
               </button>
 
               {/* Tombol Hapus */}
               <button
                 type="button"
                 onClick={handleDeleteClick}
+                disabled={isSubmitting}
                 aria-label="Hapus barang"
-                className="flex size-[48px] items-center justify-center rounded-md bg-[#B00000] text-white shadow-sm transition-all duration-150 hover:bg-[#940000] hover:shadow active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B00000]"
+                className="flex size-[44px] items-center justify-center rounded-lg bg-[#B00000] text-white shadow-sm transition-all duration-150 hover:bg-[#940000] hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B00000]"
               >
-                <FaTrashAlt className="size-5" aria-hidden="true" />
+                <FaTrashAlt className="size-4" aria-hidden="true" />
               </button>
             </div>
           </div>

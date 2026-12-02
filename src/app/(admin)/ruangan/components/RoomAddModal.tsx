@@ -5,12 +5,12 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import { FaTimes } from "react-icons/fa";
 import { FolderUp } from "lucide-react";
-import { Ruangan } from "@/lib/ruangan-data";
+import { Ruangan } from "@/types/ruangan";
 
 export interface RoomAddModalProps {
   open: boolean;
   onClose: () => void;
-  onSave: (newRoom: Ruangan) => void;
+  onSave: (newRoom: Ruangan, fotoFile?: File | null) => void | Promise<void>;
   defaultGedung?: string;
 }
 
@@ -26,7 +26,7 @@ function useIsClient() {
 
 interface RoomAddFormContentProps {
   onClose: () => void;
-  onSave: (newRoom: Ruangan) => void;
+  onSave: (newRoom: Ruangan, fotoFile?: File | null) => void | Promise<void>;
   defaultGedung: string;
 }
 
@@ -206,6 +206,11 @@ function RoomAddFormContent({
       return;
     }
 
+    if (!fotoFile) {
+      alert("Foto utama ruangan wajib diunggah.");
+      return;
+    }
+
     // Bersihkan daftar fasilitas (trim dan buang baris kosong)
     const cleanedFasilitas = fasilitas
       .map((item) => item.trim())
@@ -230,7 +235,7 @@ function RoomAddFormContent({
       fasilitas: cleanedFasilitas,
     };
 
-    onSave(newRoom);
+    onSave(newRoom, fotoFile);
   };
 
   return (
