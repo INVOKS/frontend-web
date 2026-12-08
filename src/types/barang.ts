@@ -35,6 +35,8 @@ export interface Barang {
   spesifikasi: string[];
   stokTersedia?: number;
   totalStok?: number;
+  borrowedNowUnits?: number;
+  availableNowUnits?: number;
   isActive?: boolean;
 }
 

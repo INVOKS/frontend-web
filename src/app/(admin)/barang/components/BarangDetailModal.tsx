@@ -104,12 +104,8 @@ export default function BarangDetailModal({
     (barang.units && barang.units.length > 0
       ? barang.units.filter((u) => u.isActive !== false).length
       : kodeOptions.filter((c) => c && c !== "-").length);
-  const tersediaUnit =
-    barang.stokTersedia ??
-    (barang.units && barang.units.length > 0
-      ? barang.units.filter((u) => u.isActive !== false && u.condition === "good").length
-      : totalUnit);
-  const dibookingUnit = Math.max(0, totalUnit - tersediaUnit);
+  const tersediaNowUnit = barang.availableNowUnits;
+  const sedangDipinjamUnit = barang.borrowedNowUnits;
 
   const modalContent = (
     <div
@@ -180,15 +176,18 @@ export default function BarangDetailModal({
                 <div className="flex items-center justify-between">
                   <span className="text-gray-400">Tersedia</span>
                   <span className="font-semibold text-gray-900">
-                    {tersediaUnit} unit
+                    {tersediaNowUnit != null ? `${tersediaNowUnit} unit` : "-"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-gray-400">Dibooking</span>
+                  <span className="text-gray-400">Sedang dipinjam</span>
                   <span className="font-semibold text-gray-900">
-                    {dibookingUnit} unit
+                    {sedangDipinjamUnit != null ? `${sedangDipinjamUnit} unit` : "-"}
                   </span>
                 </div>
+                <p className="pt-1 text-[11px] leading-snug text-gray-400">
+                  Dihitung berdasarkan waktu saat ini. Jadwal per tanggal ada di Kelola Peminjaman.
+                </p>
               </div>
 
               {/* Heading Kode Barang */}

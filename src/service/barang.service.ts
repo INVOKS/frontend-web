@@ -29,6 +29,8 @@ export interface ItemResponseData {
   // Dari list endpoint: hanya count-nya
   totalUnits?: number;
   availableUnits?: number;
+  borrowedNowUnits?: number;
+  availableNowUnits?: number;
   // Dari detail endpoint: array lengkap unit
   units?: ItemUnitBackend[];
 }

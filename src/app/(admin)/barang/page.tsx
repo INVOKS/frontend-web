@@ -80,6 +80,8 @@ function mapItemFromBackend(item: ItemResponseData): Barang {
     spesifikasi: parseSpecificationsFromBackend(item.specifications),
     stokTersedia: item.availableUnits,
     totalStok: item.totalUnits,
+    borrowedNowUnits: item.borrowedNowUnits,
+    availableNowUnits: item.availableNowUnits,
     isActive: item.isActive,
   };
 }
