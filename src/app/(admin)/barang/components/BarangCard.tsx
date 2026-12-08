@@ -9,6 +9,8 @@ type BarangCardProps = {
 };
 
 export default function BarangCard({ barang, onClick }: BarangCardProps) {
+  const isArchived = barang.isActive === false;
+
   return (
     <div
       role="button"
@@ -21,7 +23,9 @@ export default function BarangCard({ barang, onClick }: BarangCardProps) {
         }
       }}
       aria-label={`Lihat detail ${barang.nama}`}
-      className="group flex flex-col items-center cursor-pointer select-none transition-transform duration-200 hover:-translate-y-1 focus:outline-none w-full"
+      className={`group flex flex-col items-center cursor-pointer select-none transition-transform duration-200 hover:-translate-y-1 focus:outline-none w-full ${
+        isArchived ? "opacity-70" : ""
+      }`}
     >
       {/* 
         Gambar Barang:
@@ -37,6 +41,11 @@ export default function BarangCard({ barang, onClick }: BarangCardProps) {
           className="object-cover transition-transform duration-300 group-hover:scale-105"
           unoptimized={barang.gambar.startsWith("blob:")}
         />
+        {isArchived && (
+          <span className="absolute left-2 top-2 rounded-full border border-amber-300 bg-amber-100/95 px-2 py-0.5 text-[10px] font-bold text-amber-900 shadow-xs">
+            Diarsipkan
+          </span>
+        )}
       </div>
 
       {/* Pill Nama Barang di Bawah Foto */}

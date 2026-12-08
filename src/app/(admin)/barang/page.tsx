@@ -93,7 +93,15 @@ export default function BarangPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [showArchived, setShowArchived] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const t = setTimeout(() => setToastMessage(null), 3500);
+    return () => clearTimeout(t);
+  }, [toastMessage]);
 
   // Modal State (Detail atau Edit)
   const [modalState, setModalState] = useState<{
@@ -108,7 +116,9 @@ export default function BarangPage() {
     try {
       const [categoriesRes, itemsRes] = await Promise.all([
         barangService.getCategories(),
-        barangService.getItems(),
+        barangService.getItems(
+          showArchived ? { includeInactive: true } : undefined
+        ),
       ]);
 
       const categoriesData = categoriesRes.data || [];
@@ -144,7 +154,7 @@ export default function BarangPage() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [showArchived]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -152,9 +162,11 @@ export default function BarangPage() {
     });
   }, [fetchBarangData]);
 
-  // Filter barang sesuai kategori yang aktif
+  // Filter barang sesuai kategori dan status arsip yang aktif
   const filteredBarang = barangList.filter(
-    (item) => item.kategori.toUpperCase() === activeCategory.toUpperCase()
+    (item) =>
+      item.kategori.toUpperCase() === activeCategory.toUpperCase() &&
+      (showArchived ? item.isActive === false : item.isActive !== false)
   );
 
   // Handler klik kartu barang -> buka detail & fetch detail unit terbaru
@@ -335,16 +347,36 @@ export default function BarangPage() {
     }
   };
 
-  // Arsipkan / Hapus Barang di backend
+  // Arsipkan Barang di backend
   const handleDeleteBarang = async (barang: Barang) => {
     setIsSubmitting(true);
     try {
       await barangService.archiveItem(barang.id);
       await fetchBarangData();
       setModalState(null);
+      setToastMessage(`Barang "${barang.nama}" berhasil diarsipkan.`);
     } catch (err: unknown) {
       const msg =
-        err instanceof Error ? err.message : "Gagal menghapus barang.";
+        err instanceof Error ? err.message : "Gagal mengarsipkan barang.";
+      alert(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Aktifkan kembali Barang dari arsip
+  const handleUnarchiveBarang = async (barang: Barang) => {
+    setIsSubmitting(true);
+    try {
+      await barangService.unarchiveItem(barang.id);
+      await fetchBarangData();
+      setModalState(null);
+      setToastMessage(`Barang "${barang.nama}" berhasil diaktifkan kembali.`);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal mengaktifkan kembali barang.";
       alert(msg);
     } finally {
       setIsSubmitting(false);
@@ -360,7 +392,18 @@ export default function BarangPage() {
         activeTab={activeCategory}
         onTabChange={(tab) => setActiveCategory(tab)}
         categories={categories}
+        showArchived={showArchived}
+        onToggleArchived={() => setShowArchived((prev) => !prev)}
       />
+
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-6 z-50 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-lg"
+        >
+          {toastMessage}
+        </div>
+      )}
 
       {/* =====================================================
           GRID KARTU BARANG (5 Kolom per Baris Sesuai Desain)
@@ -401,8 +444,14 @@ export default function BarangPage() {
               ))
             ) : (
               <div className="col-span-full py-16 text-center text-gray-500">
-                Belum ada barang di kategori {activeCategory}. Klik tombol{" "}
-                <strong>+</strong> di pojok kanan bawah untuk menambahkan.
+                {showArchived ? (
+                  <>Belum ada barang yang diarsipkan di kategori {activeCategory}.</>
+                ) : (
+                  <>
+                    Belum ada barang di kategori {activeCategory}. Klik tombol{" "}
+                    <strong>+</strong> di pojok kanan bawah untuk menambahkan.
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -432,6 +481,7 @@ export default function BarangPage() {
         onClose={handleCloseDetail}
         onEdit={handleEditFromDetail}
         onDelete={handleDeleteBarang}
+        onUnarchive={handleUnarchiveBarang}
         isLoadingDetail={isLoadingDetail}
         isSubmitting={isSubmitting}
       />

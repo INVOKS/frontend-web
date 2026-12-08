@@ -1,11 +1,14 @@
 "use client";
 
+import { Archive } from "lucide-react";
 import { ItemCategory, KategoriBarang } from "@/types/barang";
 
 type HeaderTabsProps = {
   activeTab: KategoriBarang;
   onTabChange: (tab: KategoriBarang) => void;
   categories?: ItemCategory[];
+  showArchived?: boolean;
+  onToggleArchived?: () => void;
 };
 
 const DEFAULT_TABS: KategoriBarang[] = ["ELEKTRONIK", "FURNITUR"];
@@ -14,6 +17,8 @@ export default function HeaderTabs({
   activeTab,
   onTabChange,
   categories,
+  showArchived = false,
+  onToggleArchived,
 }: HeaderTabsProps) {
   const tabs: KategoriBarang[] =
     categories && categories.length > 0
@@ -46,8 +51,23 @@ export default function HeaderTabs({
         })}
       </nav>
 
-      {/* ── Kanan: Hallo Admin INVOKS tanpa foto ── */}
-      <div className="flex items-center gap-5">
+      {/* ── Kanan: Toggle Arsip & Hallo Admin INVOKS ── */}
+      <div className="flex items-center gap-4">
+        {onToggleArchived && (
+          <button
+            type="button"
+            onClick={onToggleArchived}
+            aria-pressed={showArchived}
+            className={`inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus:outline-none ${
+              showArchived
+                ? "bg-amber-100 border-amber-400 text-amber-900"
+                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            <Archive className="size-3.5" aria-hidden="true" />
+            <span>Arsip</span>
+          </button>
+        )}
         <span className="text-sm text-[#213F6B] whitespace-nowrap">
           Hallo, <strong className="font-bold">Admin INVOKS</strong>
         </span>

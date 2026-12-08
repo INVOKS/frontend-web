@@ -3,7 +3,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import { FaPencilAlt, FaTimes, FaTrashAlt } from "react-icons/fa";
+import { Archive, ArchiveRestore } from "lucide-react";
+import { FaPencilAlt, FaTimes } from "react-icons/fa";
 import { Ruangan } from "@/types/ruangan";
 import { formatCapacityDisplay } from "./capacity";
 
@@ -13,6 +14,8 @@ export type RoomDetailModalProps = {
   onClose: () => void;
   onEdit?: (room: Ruangan) => void;
   onDelete?: (room: Ruangan) => void;
+  onUnarchive?: (room: Ruangan) => void;
+  isSubmitting?: boolean;
 };
 
 const emptySubscribe = () => () => {};
@@ -31,6 +34,8 @@ export default function RoomDetailModal({
   onClose,
   onEdit,
   onDelete,
+  onUnarchive,
+  isSubmitting = false,
 }: RoomDetailModalProps) {
   const isClient = useIsClient();
   const modalBoxRef = useRef<HTMLDivElement>(null);
@@ -68,14 +73,32 @@ export default function RoomDetailModal({
 
   if (!isClient || !open || !room) return null;
 
+  const isArchived = room.isActive === false;
+  const roomName = room.nama || room.name || "ruangan ini";
+
   const handleEditClick = () => {
     if (onEdit) onEdit(room);
   };
 
-  const handleDeleteClick = () => {
-    const roomName = room.nama || room.name;
-    if (window.confirm(`Apakah Anda yakin ingin menghapus ${roomName}?`)) {
+  const handleArchiveClick = () => {
+    if (isSubmitting) return;
+    if (
+      window.confirm(
+        `Arsipkan ${roomName}? Ruangan akan disembunyikan dari pengguna dan dapat diaktifkan kembali.`
+      )
+    ) {
       if (onDelete) onDelete(room);
+    }
+  };
+
+  const handleUnarchiveClick = () => {
+    if (isSubmitting) return;
+    if (
+      window.confirm(
+        `Aktifkan kembali ${roomName}? Ruangan akan tampil kembali untuk pengguna.`
+      )
+    ) {
+      if (onUnarchive) onUnarchive(room);
     }
   };
 
@@ -198,27 +221,51 @@ export default function RoomDetailModal({
               </div>
             </div>
 
-            {/* Tombol Aksi (Edit Hijau & Hapus Merah) */}
+            {/* Tombol Aksi (Edit Hijau & Arsipkan / Aktifkan kembali) */}
             <div className="mt-4 flex items-center justify-end gap-3">
+              {isArchived && (
+                <span className="mr-auto rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                  Diarsipkan
+                </span>
+              )}
+
               {/* Tombol Edit */}
               <button
                 type="button"
                 onClick={handleEditClick}
+                disabled={isSubmitting}
+                title="Edit ruangan"
                 aria-label="Edit ruangan"
-                className="flex size-[44px] items-center justify-center rounded-[12px] bg-[#00A81E] text-white shadow-md transition-all duration-150 hover:bg-[#00921A] active:scale-95 focus:outline-none cursor-pointer"
+                className="flex size-[44px] items-center justify-center rounded-[12px] bg-[#00A81E] text-white shadow-md transition-all duration-150 hover:bg-[#00921A] active:scale-95 disabled:opacity-50 focus:outline-none cursor-pointer"
               >
                 <FaPencilAlt className="size-4" aria-hidden="true" />
               </button>
 
-              {/* Tombol Hapus */}
-              <button
-                type="button"
-                onClick={handleDeleteClick}
-                aria-label="Hapus ruangan"
-                className="flex size-[44px] items-center justify-center rounded-[12px] bg-[#C40000] text-white shadow-md transition-all duration-150 hover:bg-[#A80000] active:scale-95 focus:outline-none cursor-pointer"
-              >
-                <FaTrashAlt className="size-4" aria-hidden="true" />
-              </button>
+              {isArchived ? (
+                <button
+                  type="button"
+                  onClick={handleUnarchiveClick}
+                  disabled={isSubmitting}
+                  title="Aktifkan kembali ruangan"
+                  aria-label="Aktifkan kembali ruangan"
+                  className="inline-flex h-[44px] items-center gap-2 rounded-[12px] bg-[#0672A6] px-4 text-xs font-bold text-white shadow-md transition-all duration-150 hover:brightness-110 active:scale-95 disabled:opacity-50 focus:outline-none cursor-pointer"
+                >
+                  <ArchiveRestore className="size-4" aria-hidden="true" />
+                  <span>{isSubmitting ? "Memproses..." : "Aktifkan kembali"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleArchiveClick}
+                  disabled={isSubmitting}
+                  title="Arsipkan ruangan"
+                  aria-label="Arsipkan ruangan"
+                  className="inline-flex h-[44px] items-center gap-2 rounded-[12px] bg-[#C40000] px-4 text-xs font-bold text-white shadow-md transition-all duration-150 hover:bg-[#A80000] active:scale-95 disabled:opacity-50 focus:outline-none cursor-pointer"
+                >
+                  <Archive className="size-4" aria-hidden="true" />
+                  <span>{isSubmitting ? "Memproses..." : "Arsipkan"}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

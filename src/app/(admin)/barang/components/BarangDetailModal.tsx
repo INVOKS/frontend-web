@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import { FaChevronDown, FaPencilAlt, FaTimes, FaTrashAlt } from "react-icons/fa";
+import { Archive, ArchiveRestore } from "lucide-react";
+import { FaChevronDown, FaPencilAlt, FaTimes } from "react-icons/fa";
 import { Barang } from "@/types/barang";
 
 export type BarangDetailModalProps = {
@@ -12,6 +13,7 @@ export type BarangDetailModalProps = {
   onClose: () => void;
   onEdit?: (barang: Barang) => void;
   onDelete?: (barang: Barang) => void;
+  onUnarchive?: (barang: Barang) => void;
   isLoadingDetail?: boolean;
   isSubmitting?: boolean;
 };
@@ -32,6 +34,7 @@ export default function BarangDetailModal({
   onClose,
   onEdit,
   onDelete,
+  onUnarchive,
   isLoadingDetail = false,
   isSubmitting = false,
 }: BarangDetailModalProps) {
@@ -61,17 +64,29 @@ export default function BarangDetailModal({
 
   if (!isClient || !open || !barang) return null;
 
+  const isArchived = barang.isActive === false;
+
   const handleEditClick = () => {
     if (onEdit) onEdit(barang);
   };
 
-  const handleDeleteClick = () => {
+  const handleArchiveClick = () => {
     if (isSubmitting) return;
     const isConfirmed = window.confirm(
-      `Apakah Anda yakin ingin menghapus barang "${barang.nama}"?`
+      `Arsipkan barang "${barang.nama}"? Barang akan disembunyikan dari pengguna dan dapat diaktifkan kembali.`
     );
     if (isConfirmed && onDelete) {
       onDelete(barang);
+    }
+  };
+
+  const handleUnarchiveClick = () => {
+    if (isSubmitting) return;
+    const isConfirmed = window.confirm(
+      `Aktifkan kembali barang "${barang.nama}"? Barang akan tampil kembali untuk pengguna.`
+    );
+    if (isConfirmed && onUnarchive) {
+      onUnarchive(barang);
     }
   };
 
@@ -201,29 +216,51 @@ export default function BarangDetailModal({
               </div>
             </div>
 
-            {/* Tombol Aksi: Edit & Hapus */}
+            {/* Tombol Aksi: Edit & Arsipkan / Aktifkan kembali */}
             <div className="mt-8 flex items-center justify-end gap-3.5">
+              {isArchived && (
+                <span className="mr-auto rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                  Diarsipkan
+                </span>
+              )}
+
               {/* Tombol Edit */}
               <button
                 type="button"
                 onClick={handleEditClick}
                 disabled={isSubmitting}
+                title="Edit barang"
                 aria-label="Edit barang"
-                className="flex size-[44px] items-center justify-center rounded-lg bg-[#14A91F] text-white shadow-sm transition-all duration-150 hover:bg-[#118f1a] hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14A91F]"
+                className="flex size-[44px] items-center justify-center rounded-lg bg-[#14A91F] text-white shadow-sm transition-all duration-150 hover:bg-[#118f1a] hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14A91F] cursor-pointer"
               >
                 <FaPencilAlt className="size-4" aria-hidden="true" />
               </button>
 
-              {/* Tombol Hapus */}
-              <button
-                type="button"
-                onClick={handleDeleteClick}
-                disabled={isSubmitting}
-                aria-label="Hapus barang"
-                className="flex size-[44px] items-center justify-center rounded-lg bg-[#B00000] text-white shadow-sm transition-all duration-150 hover:bg-[#940000] hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B00000]"
-              >
-                <FaTrashAlt className="size-4" aria-hidden="true" />
-              </button>
+              {isArchived ? (
+                <button
+                  type="button"
+                  onClick={handleUnarchiveClick}
+                  disabled={isSubmitting}
+                  title="Aktifkan kembali barang"
+                  aria-label="Aktifkan kembali barang"
+                  className="inline-flex h-[44px] items-center gap-2 rounded-lg bg-[#0672A6] px-4 text-xs font-bold text-white shadow-sm transition-all duration-150 hover:brightness-110 hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0672A6] cursor-pointer"
+                >
+                  <ArchiveRestore className="size-4" aria-hidden="true" />
+                  <span>{isSubmitting ? "Memproses..." : "Aktifkan kembali"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleArchiveClick}
+                  disabled={isSubmitting}
+                  title="Arsipkan barang"
+                  aria-label="Arsipkan barang"
+                  className="inline-flex h-[44px] items-center gap-2 rounded-lg bg-[#B00000] px-4 text-xs font-bold text-white shadow-sm transition-all duration-150 hover:bg-[#940000] hover:shadow active:scale-95 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B00000] cursor-pointer"
+                >
+                  <Archive className="size-4" aria-hidden="true" />
+                  <span>{isSubmitting ? "Memproses..." : "Arsipkan"}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

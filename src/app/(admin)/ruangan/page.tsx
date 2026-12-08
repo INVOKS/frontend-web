@@ -71,11 +71,16 @@ function mapRoomFromBackend(room: RoomBackendData): Ruangan {
 // ─── Helper: Kelompokkan Rooms ke dalam Building[] & Floor[] ──────────────────
 function mapBuildingsAndRooms(
   buildingsData: BuildingBackendData[],
-  roomsData: RoomBackendData[]
+  roomsData: RoomBackendData[],
+  showArchived: boolean
 ): Building[] {
   return buildingsData.map((b) => {
     const roomsInBuilding = roomsData
-      .filter((r) => r.buildingId === b.id)
+      .filter(
+        (r) =>
+          r.buildingId === b.id &&
+          (showArchived ? r.isActive === false : r.isActive !== false)
+      )
       .map(mapRoomFromBackend);
 
     const floorMap = new Map<string, Floor>();
@@ -123,7 +128,15 @@ export default function RuanganPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [showArchived, setShowArchived] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const t = setTimeout(() => setToastMessage(null), 3500);
+    return () => clearTimeout(t);
+  }, [toastMessage]);
 
   // Hanya satu modal detail/edit aktif dalam satu waktu
   const [modalState, setModalState] = useState<{
@@ -138,7 +151,9 @@ export default function RuanganPage() {
     try {
       const [buildingsRes, roomsRes, facilitiesRes] = await Promise.all([
         ruanganService.getBuildings(),
-        ruanganService.getRooms(),
+        ruanganService.getRooms(
+          showArchived ? { includeInactive: true } : undefined
+        ),
         ruanganService.getFacilities(),
       ]);
 
@@ -146,7 +161,7 @@ export default function RuanganPage() {
       const roomsData = roomsRes.data || [];
       const facilitiesData = facilitiesRes.data || [];
 
-      const mapped = mapBuildingsAndRooms(buildingsData, roomsData);
+      const mapped = mapBuildingsAndRooms(buildingsData, roomsData, showArchived);
       setBuildingList(mapped);
       setFacilityMaster(facilitiesData);
 
@@ -164,7 +179,7 @@ export default function RuanganPage() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [showArchived]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -342,16 +357,38 @@ export default function RuanganPage() {
     }
   };
 
-  // Arsipkan / hapus ruangan di backend
+  // Arsipkan ruangan di backend
   const handleDeleteRoom = async (room: Ruangan) => {
     setIsSubmitting(true);
     try {
       await ruanganService.archiveRoom(room.id);
       await fetchRuanganData();
       setModalState(null);
+      setToastMessage(`Ruangan "${room.nama || room.name}" berhasil diarsipkan.`);
     } catch (err: unknown) {
       const msg =
-        err instanceof Error ? err.message : "Gagal menghapus ruangan.";
+        err instanceof Error ? err.message : "Gagal mengarsipkan ruangan.";
+      alert(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Aktifkan kembali ruangan dari arsip
+  const handleUnarchiveRoom = async (room: Ruangan) => {
+    setIsSubmitting(true);
+    try {
+      await ruanganService.unarchiveRoom(room.id);
+      await fetchRuanganData();
+      setModalState(null);
+      setToastMessage(
+        `Ruangan "${room.nama || room.name}" berhasil diaktifkan kembali.`
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal mengaktifkan kembali ruangan.";
       alert(msg);
     } finally {
       setIsSubmitting(false);
@@ -371,7 +408,21 @@ export default function RuanganPage() {
         ]}
         selectedFloor={selectedFloor}
         onFloorChange={setSelectedFloor}
+        showArchived={showArchived}
+        onToggleArchived={() => {
+          setSelectedFloor("");
+          setShowArchived((prev) => !prev);
+        }}
       />
+
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-6 z-50 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-lg"
+        >
+          {toastMessage}
+        </div>
+      )}
 
       {/* =====================================================
           STATUS LOADING / ERROR / LIST LANTAI
@@ -394,7 +445,14 @@ export default function RuanganPage() {
         </div>
       ) : visibleFloors.length === 0 ? (
         <div className="py-24 text-center text-sm text-gray-500">
-          Belum ada ruangan di {building || "gedung ini"}. Klik tombol <strong>+</strong> untuk menambahkan.
+          {showArchived ? (
+            <>Belum ada ruangan yang diarsipkan di {building || "gedung ini"}.</>
+          ) : (
+            <>
+              Belum ada ruangan di {building || "gedung ini"}. Klik tombol{" "}
+              <strong>+</strong> untuk menambahkan.
+            </>
+          )}
         </div>
       ) : (
         <div
@@ -441,6 +499,7 @@ export default function RuanganPage() {
                     capacityMin={room.min}
                     capacityMax={room.max}
                     imageUrl={room.gambar || room.imageUrl}
+                    isArchived={room.isActive === false}
                     onClick={() => handleCardClick(room)}
                   />
                 ))}
@@ -502,6 +561,8 @@ export default function RuanganPage() {
         onClose={handleCloseDetail}
         onEdit={handleEditFromDetail}
         onDelete={handleDeleteRoom}
+        onUnarchive={handleUnarchiveRoom}
+        isSubmitting={isSubmitting}
       />
 
       {/* =====================================================

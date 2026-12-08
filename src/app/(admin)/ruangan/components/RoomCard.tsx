@@ -7,6 +7,7 @@ type RoomCardProps = {
   capacityMin: number;   // 80
   capacityMax: number;   // 100
   imageUrl?: string;     // default "/images/ruang1.jpg"
+  isArchived?: boolean;
   onClick?: () => void;
 };
 
@@ -15,6 +16,7 @@ export default function RoomCard({
   capacityMin,
   capacityMax,
   imageUrl = "/images/ruang1.jpg",
+  isArchived = false,
   onClick,
 }: RoomCardProps) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -31,8 +33,15 @@ export default function RoomCard({
       onClick={onClick}
       onKeyDown={handleKeyDown}
       aria-label={`Lihat detail ${name}`}
-      className="group flex h-[196px] w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-md bg-white px-4 py-5 shadow-[0_2px_8px_rgba(0,0,0,0.10)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_14px_rgba(0,0,0,0.15)] focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar"
+      className={`group relative flex h-[196px] w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-md bg-white px-4 py-5 shadow-[0_2px_8px_rgba(0,0,0,0.10)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_4px_14px_rgba(0,0,0,0.15)] focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar ${
+        isArchived ? "opacity-70" : ""
+      }`}
     >
+      {isArchived && (
+        <span className="absolute right-2 top-2 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+          Diarsipkan
+        </span>
+      )}
       <div className="relative h-[74px] w-[92px] shrink-0 overflow-hidden rounded-[3px] bg-gray-100 shadow-xs">
         <Image
           src={imageUrl}

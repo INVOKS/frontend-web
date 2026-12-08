@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Archive } from "lucide-react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 
 type HeaderTabsProps = {
@@ -12,6 +13,8 @@ type HeaderTabsProps = {
   floorOptions: { value: string; label: string }[];
   selectedFloor: string;
   onFloorChange: (value: string) => void;
+  showArchived?: boolean;
+  onToggleArchived?: () => void;
 };
 
 export default function HeaderTabs({
@@ -21,6 +24,8 @@ export default function HeaderTabs({
   floorOptions,
   selectedFloor,
   onFloorChange,
+  showArchived = false,
+  onToggleArchived,
 }: HeaderTabsProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -73,8 +78,23 @@ export default function HeaderTabs({
         })}
       </nav>
 
-      {/* ── Kanan: Dropdown Lantai + Hallo Admin ── */}
-      <div className="flex items-center gap-5">
+      {/* ── Kanan: Toggle Arsip + Dropdown Lantai + Hallo Admin ── */}
+      <div className="flex items-center gap-4">
+        {onToggleArchived && (
+          <button
+            type="button"
+            onClick={onToggleArchived}
+            aria-pressed={showArchived}
+            className={`inline-flex items-center gap-1.5 h-[34px] px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus:outline-none ${
+              showArchived
+                ? "bg-amber-100 border-amber-400 text-amber-900"
+                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            <Archive className="size-3.5" aria-hidden="true" />
+            <span>Arsip</span>
+          </button>
+        )}
         {/* Dropdown Pilih Lantai */}
         <div ref={dropdownRef} className="relative">
           <button
