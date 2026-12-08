@@ -3,7 +3,6 @@
  */
 
 import apiClient from "@/utils/apiClient";
-import { RoomBookingPayload, ItemBorrowingPayload } from "@/types/peminjaman";
 
 export interface BookingSlotResponse {
   id?: number;
@@ -108,27 +107,6 @@ export const peminjamanService = {
     return apiClient.get<RoomBookingResponse[]>("/room-bookings");
   },
 
-  /**
-   * Mengambil daftar booking ruangan milik user yang sedang login
-   */
-  getMyRoomBookings: async () => {
-    return apiClient.get<RoomBookingResponse[]>("/room-bookings/me");
-  },
-
-  /**
-   * Mengambil detail 1 booking ruangan
-   */
-  getRoomBookingDetail: async (id: number | string) => {
-    return apiClient.get<RoomBookingResponse>(`/room-bookings/${id}`);
-  },
-
-  /**
-   * Mengajukan booking ruangan baru
-   */
-  createRoomBooking: async (payload: RoomBookingPayload) => {
-    return apiClient.post<RoomBookingResponse>("/room-bookings", payload);
-  },
-
   // ─── Peminjaman Barang ────────────────────────────────────────────────────
 
   /**
@@ -136,27 +114,6 @@ export const peminjamanService = {
    */
   getAllItemBorrowings: async () => {
     return apiClient.get<ItemBorrowingResponse[]>("/item-borrowings");
-  },
-
-  /**
-   * Mengambil daftar peminjaman barang milik user yang sedang login
-   */
-  getMyItemBorrowings: async () => {
-    return apiClient.get<ItemBorrowingResponse[]>("/item-borrowings/me");
-  },
-
-  /**
-   * Mengambil detail 1 peminjaman barang
-   */
-  getItemBorrowingDetail: async (id: number | string) => {
-    return apiClient.get<ItemBorrowingResponse>(`/item-borrowings/${id}`);
-  },
-
-  /**
-   * Mengajukan peminjaman barang baru
-   */
-  createItemBorrowing: async (payload: ItemBorrowingPayload) => {
-    return apiClient.post<ItemBorrowingResponse>("/item-borrowings", payload);
   },
 
   /**

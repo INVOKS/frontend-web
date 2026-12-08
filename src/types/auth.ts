@@ -38,27 +38,6 @@ export interface LoginCredentials {
   ingatSaya?: boolean;
 }
 
-export interface RegisterPayload {
-  fullName: string;
-  email: string;
-  password: string;
-  confirmPassword?: string;
-  role?: UserRole;
-  gender?: Gender;
-  dateOfBirth?: string;
-  department?: string;
-  userType?: string;
-  academicId?: string;
-  phone?: string;
-  buildingId?: number;
-}
-
-export interface ChangePasswordPayload {
-  currentPassword: string;
-  newPassword: string;
-  confirmNewPassword: string;
-}
-
 export interface AuthResponse {
   success: boolean;
   message: string;

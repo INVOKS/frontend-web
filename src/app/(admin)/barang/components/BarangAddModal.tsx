@@ -30,27 +30,28 @@ function useIsClient() {
 }
 
 export default function BarangAddModal(props: BarangAddModalProps) {
+  const { open, onClose } = props;
   const isClient = useIsClient();
 
   useEffect(() => {
-    if (!props.open) return;
+    if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") props.onClose();
+      if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [props.open, props.onClose]);
+  }, [open, onClose]);
 
   useEffect(() => {
-    if (!props.open) return;
+    if (!open) return;
     const original = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = original;
     };
-  }, [props.open]);
+  }, [open]);
 
-  if (!isClient || !props.open) return null;
+  if (!isClient || !open) return null;
 
   return (
     <BarangAddModalContent

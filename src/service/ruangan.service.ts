@@ -59,23 +59,6 @@ export const ruanganService = {
   },
 
   /**
-   * Mengambil detail 1 ruangan berdasarkan ID
-   */
-  getRoomById: async (id: number | string) => {
-    return apiClient.get<RoomBackendData>(`/rooms/${id}`);
-  },
-
-  /**
-   * Mengecek ketersediaan jadwal slot ruangan pada tanggal tertentu
-   */
-  getRoomAvailability: async (id: number | string, date: string) => {
-    return apiClient.get<{ availableSlots: string[]; bookedSlots: string[] }>(
-      `/rooms/${id}/availability`,
-      { params: { date } }
-    );
-  },
-
-  /**
    * Menambah ruangan baru (dengan file foto)
    */
   createRoom: async (formData: FormData) => {

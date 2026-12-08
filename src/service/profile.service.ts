@@ -41,12 +41,6 @@ export interface UpdateProfilePayload {
   buildingId?: number | null;
 }
 
-export interface ChangePasswordPayload {
-  currentPassword: string;
-  newPassword: string;
-  confirmPassword: string;
-}
-
 export const profileService = {
   /**
    * Mengambil data profil pengguna yang sedang login
@@ -69,13 +63,6 @@ export const profileService = {
     const formData = new FormData();
     formData.append("avatar", file, file instanceof File ? file.name : "avatar.jpg");
     return apiClient.upload<UserProfileData>("/profile/avatar", formData, "PATCH");
-  },
-
-  /**
-   * Mengubah kata sandi dengan verifikasi kata sandi saat ini
-   */
-  changePassword: async (payload: ChangePasswordPayload) => {
-    return apiClient.patch<void>("/profile/password", payload);
   },
 };
 

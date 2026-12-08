@@ -46,19 +46,3 @@ export interface Facility {
   icon?: string;
 }
 
-export interface CreateRoomPayload {
-  buildingId: number;
-  roomCode: string;
-  name: string;
-  floor: string;
-  capacityMin: number;
-  capacityMax: number;
-  description?: string;
-  facilityIds?: number[];
-  image?: File | string;
-}
-
-export interface UpdateRoomPayload extends Partial<CreateRoomPayload> {
-  id: number | string;
-}
-

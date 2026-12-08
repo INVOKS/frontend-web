@@ -13,18 +13,6 @@ export interface ItemCategory {
   isActive?: boolean;
 }
 
-export type UnitCondition = "good" | "damaged" | "lost";
-export type UnitStatus = "available" | "borrowed" | "maintenance";
-
-export interface ItemUnit {
-  id: number;
-  itemId: number;
-  unitCode: string;
-  condition: UnitCondition;
-  status: UnitStatus;
-  notes?: string | null;
-}
-
 export interface BarangUnitInfo {
   id?: number;
   inventoryCode: string;
@@ -48,18 +36,5 @@ export interface Barang {
   stokTersedia?: number;
   totalStok?: number;
   isActive?: boolean;
-}
-
-export interface CreateBarangPayload {
-  name: string;
-  categoryId: number;
-  description?: string;
-  specifications?: string[] | Record<string, unknown>;
-  image?: File | string;
-  initialUnits?: string[];
-}
-
-export interface UpdateBarangPayload extends Partial<CreateBarangPayload> {
-  id: number | string;
 }
 

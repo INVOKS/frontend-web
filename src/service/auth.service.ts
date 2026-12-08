@@ -13,9 +13,7 @@ import {
   AuthResponse,
   AuthUser,
   LoginCredentials,
-  RegisterPayload,
 } from "@/types/auth";
-import { ApiResponse } from "@/types/api";
 
 export { getStoredToken, getStoredUser, saveSession, clearSession };
 export type { AuthUser, AuthResponse };
@@ -31,27 +29,6 @@ export const authService = {
    */
   loginAdmin: async (credentials: LoginCredentials) => {
     return apiClient.post<AuthSuccessData>("/auth/admin/login", credentials);
-  },
-
-  /**
-   * Login Pengguna biasa
-   */
-  loginUser: async (credentials: LoginCredentials) => {
-    return apiClient.post<AuthSuccessData>("/auth/login", credentials);
-  },
-
-  /**
-   * Registrasi Pengguna baru
-   */
-  register: async (payload: RegisterPayload) => {
-    return apiClient.post<{ user: AuthUser }>("/auth/register", payload);
-  },
-
-  /**
-   * Ambil data profil user yang sedang login saat ini
-   */
-  getMe: async (): Promise<ApiResponse<{ user: AuthUser }>> => {
-    return apiClient.get<{ user: AuthUser }>("/auth/me");
   },
 
   /**
@@ -102,45 +79,6 @@ export async function loginAdmin(credentials: {
     saveSession(data.data.token, data.data.user, credentials.ingatSaya);
   }
   return data;
-}
-
-export async function loginUser(credentials: {
-  email: string;
-  password: string;
-  ingatSaya?: boolean;
-}): Promise<AuthResponse> {
-  const res = await fetch(`${API_BASE_URL}/auth/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(credentials),
-  });
-
-  const data: AuthResponse = await res.json();
-  if (res.ok && data.success && data.data?.token && data.data.user) {
-    saveSession(data.data.token, data.data.user, credentials.ingatSaya);
-  }
-  return data;
-}
-
-export async function registerUser(payload: {
-  namaLengkap: string;
-  email: string;
-  password: string;
-  konfirmasiPassword: string;
-}): Promise<AuthResponse> {
-  const res = await fetch(`${API_BASE_URL}/auth/register`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  return await res.json();
 }
 
 export async function getProfile(token?: string): Promise<AuthResponse> {
