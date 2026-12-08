@@ -10,50 +10,6 @@ import BarangDetailModal from "./components/BarangDetailModal";
 import BarangEditModal, { BarangUnitChanges } from "./components/BarangEditModal";
 import BarangAddModal from "./components/BarangAddModal";
 
-// ─── Helper: Konversi specifications JSON object (backend) -> string[] (UI) ───
-function parseSpecificationsFromBackend(
-  specs: Record<string, unknown> | null | undefined
-): string[] {
-  if (!specs || typeof specs !== "object" || Array.isArray(specs)) {
-    return [];
-  }
-  return Object.entries(specs).map(([key, value]) => {
-    if (/^(spec|item)_?\d+$/i.test(key)) {
-      return String(value ?? "");
-    }
-    return `${key}: ${String(value ?? "")}`;
-  });
-}
-
-// ─── Helper: Konversi string[] (UI) -> specifications JSON object (backend) ───
-function buildSpecificationsPayload(
-  lines: string[]
-): Record<string, string> | null {
-  const cleaned = lines.map((l) => l.trim()).filter(Boolean);
-  if (cleaned.length === 0) return null;
-
-  const result: Record<string, string> = {};
-  cleaned.forEach((line, index) => {
-    const colonIdx = line.indexOf(":");
-    if (colonIdx > 0) {
-      const baseKey = line.slice(0, colonIdx).trim();
-      const val = line.slice(colonIdx + 1).trim();
-      if (baseKey && val) {
-        let finalKey = baseKey;
-        let suffix = 2;
-        while (finalKey in result) {
-          finalKey = `${baseKey} (${suffix++})`;
-        }
-        result[finalKey] = val;
-        return;
-      }
-    }
-    result[`spec_${index + 1}`] = line;
-  });
-
-  return result;
-}
-
 // ─── Helper: Konversi ItemResponseData (backend) -> Barang (UI) ────────────────
 function mapItemFromBackend(item: ItemResponseData): Barang {
   const categoryKey = (
@@ -76,8 +32,6 @@ function mapItemFromBackend(item: ItemResponseData): Barang {
     kodeBarang: kodeList[0] || "",
     kodeList,
     units: activeUnits,
-    detail: item.description || "",
-    spesifikasi: parseSpecificationsFromBackend(item.specifications),
     stokTersedia: item.availableUnits,
     totalStok: item.totalUnits,
     borrowedNowUnits: item.borrowedNowUnits,
@@ -250,14 +204,6 @@ export default function BarangPage() {
       const formData = new FormData();
       formData.append("categoryId", String(resolvedCategoryId));
       formData.append("name", newBarang.nama.trim());
-      if (newBarang.detail.trim()) {
-        formData.append("description", newBarang.detail.trim());
-      }
-
-      const specsObj = buildSpecificationsPayload(newBarang.spesifikasi);
-      if (specsObj) {
-        formData.append("specifications", JSON.stringify(specsObj));
-      }
 
       const codes =
         newBarang.kodeList && newBarang.kodeList.length > 0
@@ -290,20 +236,14 @@ export default function BarangPage() {
   ) => {
     setIsSubmitting(true);
     try {
-      const specsObj = buildSpecificationsPayload(updatedBarang.spesifikasi);
-
       if (imageFile) {
         const formData = new FormData();
         formData.append("name", updatedBarang.nama.trim());
-        formData.append("description", updatedBarang.detail.trim());
-        formData.append("specifications", JSON.stringify(specsObj));
         formData.append("image", imageFile);
         await barangService.updateItemWithImage(updatedBarang.id, formData);
       } else {
         await barangService.updateItemData(updatedBarang.id, {
           name: updatedBarang.nama.trim(),
-          description: updatedBarang.detail.trim() || null,
-          specifications: specsObj,
         });
       }
 

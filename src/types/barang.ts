@@ -31,8 +31,6 @@ export interface Barang {
   kodeBarang: string;
   kodeList?: string[];
   units?: BarangUnitInfo[];
-  detail: string;
-  spesifikasi: string[];
   stokTersedia?: number;
   totalStok?: number;
   borrowedNowUnits?: number;

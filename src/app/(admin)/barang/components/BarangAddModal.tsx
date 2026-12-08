@@ -182,8 +182,6 @@ function BarangAddModalContent({
       kodeBarang: cleanedUnitCodes[0],
       kodeList: cleanedUnitCodes,
       gambar: gambarPreview || fallbackImg,
-      detail: "",
-      spesifikasi: [],
     };
 
     onSave(newBarang, imageFile, matchedCategory?.id);

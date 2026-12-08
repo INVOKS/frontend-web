@@ -20,8 +20,6 @@ export interface ItemResponseData {
   id: number;
   categoryId: number;
   name: string;
-  description?: string | null;
-  specifications?: Record<string, unknown> | null;
   imageUrl: string;
   imagePublicId?: string;
   isActive: boolean;
@@ -69,7 +67,7 @@ export const barangService = {
 
   /**
    * Menambah barang baru
-   * Body: FormData — field: categoryId, name, description, specifications (JSON string), units (JSON string array), image (file)
+   * Body: FormData — field: categoryId, name, units (JSON string array), image (file)
    */
   createItem: async (formData: FormData) => {
     return apiClient.upload<ItemResponseData>("/items", formData, "POST");
@@ -77,7 +75,7 @@ export const barangService = {
 
   /**
    * Mengupdate data barang (tanpa ganti foto)
-   * Body: JSON — field: name, description, specifications, categoryId
+   * Body: JSON — field: name, categoryId
    */
   updateItemData: async (id: number | string, data: object) => {
     return apiClient.put<ItemResponseData>(`/items/${id}`, data);
@@ -85,7 +83,7 @@ export const barangService = {
 
   /**
    * Mengupdate data barang sekaligus ganti foto
-   * Body: FormData — field: name, description, specifications, image (file)
+   * Body: FormData — field: name, image (file)
    */
   updateItemWithImage: async (id: number | string, formData: FormData) => {
     return apiClient.upload<ItemResponseData>(`/items/${id}`, formData, "PUT");
