@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import { FaCamera, FaTimes } from "react-icons/fa";
 import { Ruangan } from "@/types/ruangan";
+import { formatCapacityInput, parseCapacityInput } from "./capacity";
 
 export type RoomEditModalProps = {
   room: Ruangan | null;
@@ -39,8 +40,9 @@ function RoomEditFormContent({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Inisialisasi state draft dari room (reset otomatis via key={room.id})
+  const initialKapasitasStr = formatCapacityInput(room.min, room.max, room.kapasitas);
   const [lantai, setLantai] = useState(String(room.lantai));
-  const [kapasitas, setKapasitas] = useState(String(room.kapasitas));
+  const [kapasitas, setKapasitas] = useState(initialKapasitasStr);
   const [deskripsi, setDeskripsi] = useState(room.deskripsi || "");
   const [fasilitasItems, setFasilitasItems] = useState<string[]>(
     room.fasilitas ? [...room.fasilitas] : []
@@ -103,7 +105,7 @@ function RoomEditFormContent({
   const isDirty = () => {
     const initialLantai = String(room.lantai).toLowerCase();
     const currentLantai = lantai.trim().toLowerCase();
-    const initialKapasitas = String(room.kapasitas);
+    const initialKapasitas = initialKapasitasStr;
     const initialDeskripsi = (room.deskripsi || "").trim();
     const initialFasilitas = room.fasilitas || [];
 
@@ -144,25 +146,24 @@ function RoomEditFormContent({
     return () => window.removeEventListener("keydown", handleKeyDown);
   });
 
-  // Validasi form — lantai boleh angka ≥ 1 ATAU "Basement" (case-insensitive)
+  // Validasi form — lantai boleh angka ≥ 1, "Basement", atau "Rooftop" (case-insensitive)
   const lantaiTrimmed = lantai.trim();
   const isBasement = lantaiTrimmed.toLowerCase() === "basement";
+  const isRooftop = lantaiTrimmed.toLowerCase() === "rooftop";
   const lantaiNum = parseInt(lantaiTrimmed, 10);
   const isLantaiValid =
-    isBasement || (!isNaN(lantaiNum) && lantaiNum >= 1);
+    isBasement ||
+    isRooftop ||
+    (/^\d+$/.test(lantaiTrimmed) && !isNaN(lantaiNum) && lantaiNum >= 1);
   const lantaiError = !lantaiTrimmed
     ? "Lantai wajib diisi"
     : !isLantaiValid
-    ? "Lantai harus berupa angka bulat minimal 1, atau \"Basement\""
+    ? 'Lantai harus berupa angka minimal 1, "Basement", atau "Rooftop"'
     : "";
 
-  const kapasitasNum = parseInt(kapasitas.trim(), 10);
-  const isKapasitasValid = !isNaN(kapasitasNum) && kapasitasNum >= 1;
-  const kapasitasError = !kapasitas.trim()
-    ? "Kapasitas wajib diisi"
-    : !isKapasitasValid
-    ? "Kapasitas harus berupa angka minimal 1"
-    : "";
+  const parsedKapasitas = parseCapacityInput(kapasitas);
+  const isKapasitasValid = parsedKapasitas.value !== null;
+  const kapasitasError = parsedKapasitas.error;
 
   const isFormValid = isLantaiValid && isKapasitasValid;
 
@@ -223,17 +224,19 @@ function RoomEditFormContent({
       }
     }
 
-    // Lantai: simpan sebagai "Basement" (string) atau angka
+    // Lantai: simpan sebagai "Basement", "Rooftop", atau angka
     const lantaiFinal: string | number = isBasement
       ? "Basement"
+      : isRooftop
+      ? "Rooftop"
       : lantaiNum;
 
     const updatedRoom: Ruangan = {
       ...room,
       lantai: lantaiFinal,
-      kapasitas: kapasitasNum,
-      min: kapasitasNum,
-      max: Math.max(kapasitasNum, room.max || kapasitasNum),
+      kapasitas: parsedKapasitas.value!.max,
+      min: parsedKapasitas.value!.min,
+      max: parsedKapasitas.value!.max,
       deskripsi: deskripsi.trim(),
       fasilitas: cleanedFasilitas,
       gambar: gambarPreview,
@@ -396,11 +399,10 @@ function RoomEditFormContent({
                 <div className="relative flex items-center">
                   <input
                     id="edit-kapasitas"
-                    type="number"
-                    min="1"
+                    type="text"
                     value={kapasitas}
                     onChange={(e) => setKapasitas(e.target.value)}
-                    placeholder="80"
+                    placeholder="70 atau 70-80"
                     className={`h-[38px] w-full rounded border pl-3 pr-16 text-[13px] text-gray-800 outline-none transition-colors ${
                       kapasitasError
                         ? "border-red-500 focus:border-red-500"

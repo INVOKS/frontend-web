@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import { FaPencilAlt, FaTimes, FaTrashAlt } from "react-icons/fa";
 import { Ruangan } from "@/types/ruangan";
+import { formatCapacityDisplay } from "./capacity";
 
 export type RoomDetailModalProps = {
   room: Ruangan | null;
@@ -156,7 +157,7 @@ export default function RoomDetailModal({
                 Lantai: {room.lantai}
               </div>
               <div>
-                Kapasitas ruangan: {room.kapasitas} orang
+                Kapasitas ruangan: {formatCapacityDisplay(room.min, room.max, room.kapasitas)}
               </div>
             </div>
 

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { FaCheckCircle, FaEye, FaEyeSlash, FaLock, FaTimes } from "react-icons/fa";
+import profileService from "@/service/profile.service";
+import { getApiErrorMessage } from "@/utils/apiClient";
 
 type ChangePasswordModalProps = {
   open: boolean;
@@ -44,6 +46,11 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     setError(null);
 
+    if (!oldPassword) {
+      setError("Kata sandi lama wajib diisi.");
+      return;
+    }
+
     if (newPassword.length < 8) {
       setError("Kata sandi baru minimal 8 karakter.");
       return;
@@ -55,15 +62,21 @@ function ChangePasswordModalContent({ onClose }: { onClose: () => void }) {
     }
 
     setIsLoading(true);
-
-    // Simulasi delay / update password
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await profileService.changePassword({
+        currentPassword: oldPassword,
+        newPassword,
+        confirmPassword,
+      });
       setSuccess(true);
       setTimeout(() => {
         onClose();
       }, 1400);
-    }, 700);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Gagal mengubah kata sandi."));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

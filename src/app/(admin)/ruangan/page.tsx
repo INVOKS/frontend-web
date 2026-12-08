@@ -28,6 +28,9 @@ function normalizeFloor(rawFloor: string): { id: string; label: string; display:
   if (trimmed.toLowerCase().includes("basement")) {
     return { id: "basement", label: "Basement", display: "Basement" };
   }
+  if (trimmed.toLowerCase().includes("rooftop")) {
+    return { id: "rooftop", label: "Rooftop", display: "Rooftop" };
+  }
   const num = Number(trimmed);
   return {
     id: trimmed,
@@ -98,6 +101,8 @@ function mapBuildingsAndRooms(
       .sort((a, bFloor) => {
         if (a.id === "basement") return -1;
         if (bFloor.id === "basement") return 1;
+        if (a.id === "rooftop") return 1;
+        if (bFloor.id === "rooftop") return -1;
         return Number(a.id) - Number(bFloor.id);
       });
 
