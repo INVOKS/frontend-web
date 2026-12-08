@@ -10,7 +10,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <AdminAuthGuard>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen flex-col lg:flex-row">
         {!isUbahKataSandi && <Sidebar />}
         <main className="flex-1 min-w-0">{children}</main>
       </div>

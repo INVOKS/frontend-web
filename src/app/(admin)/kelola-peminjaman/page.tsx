@@ -239,8 +239,6 @@ export default function KelolaPeminjamanPage() {
     itemIndex: number,
     newStatus: StatusPengembalianBarang
   ) => {
-    if (newStatus !== "dikembalikan") return;
-
     const targetPeminjaman = peminjamanList.find((p) => p.id === peminjamanId);
     const targetItem = targetPeminjaman?.detailBarang?.[itemIndex];
 
@@ -249,7 +247,22 @@ export default function KelolaPeminjamanPage() {
       return;
     }
 
-    if (targetItem.statusPengembalian === "dikembalikan") {
+    if (targetItem.statusPengembalian === newStatus) {
+      return;
+    }
+
+    if (newStatus === "dipinjam") {
+      const updateStatus = (p: Peminjaman): Peminjaman => {
+        if (p.id !== peminjamanId || !p.detailBarang) return p;
+        return {
+          ...p,
+          detailBarang: p.detailBarang.map((item, idx) =>
+            idx === itemIndex ? { ...item, statusPengembalian: "dipinjam" } : item
+          ),
+        };
+      };
+      setPeminjamanList((prev) => prev.map(updateStatus));
+      setSelectedPeminjaman((prev) => (prev ? updateStatus(prev) : prev));
       return;
     }
 
@@ -276,6 +289,20 @@ export default function KelolaPeminjamanPage() {
         err instanceof Error
           ? err.message
           : "Gagal mengonfirmasi pengembalian barang.";
+      if (msg.toLowerCase().includes("sudah dikembalikan")) {
+        const updateStatus = (p: Peminjaman): Peminjaman => {
+          if (p.id !== peminjamanId || !p.detailBarang) return p;
+          return {
+            ...p,
+            detailBarang: p.detailBarang.map((item, idx) =>
+              idx === itemIndex ? { ...item, statusPengembalian: "dikembalikan" } : item
+            ),
+          };
+        };
+        setPeminjamanList((prev) => prev.map(updateStatus));
+        setSelectedPeminjaman((prev) => (prev ? updateStatus(prev) : prev));
+        return;
+      }
       alert(msg);
     } finally {
       setIsSubmitting(false);

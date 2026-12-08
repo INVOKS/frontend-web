@@ -6,6 +6,7 @@ import Image from "next/image";
 import { FaTimes } from "react-icons/fa";
 import { FolderUp } from "lucide-react";
 import { Ruangan } from "@/types/ruangan";
+import { parseCapacityInput } from "./capacity";
 
 export interface RoomAddModalProps {
   open: boolean;
@@ -74,23 +75,24 @@ function RoomAddFormContent({
   const isNamaValid = namaTrimmed.length > 0;
   const namaError = hasSubmitted && !isNamaValid ? "Nama Ruangan wajib diisi" : "";
 
-  const lantaiNum = parseInt(lantai.trim(), 10);
-  const isLantaiValid = !isNaN(lantaiNum) && lantaiNum >= 1;
+  const lantaiTrimmed = lantai.trim();
+  const isBasement = lantaiTrimmed.toLowerCase() === "basement";
+  const isRooftop = lantaiTrimmed.toLowerCase() === "rooftop";
+  const lantaiNum = parseInt(lantaiTrimmed, 10);
+  const isLantaiValid =
+    isBasement ||
+    isRooftop ||
+    (/^\d+$/.test(lantaiTrimmed) && !isNaN(lantaiNum) && lantaiNum >= 1);
   const lantaiError =
-    hasSubmitted && !lantai.trim()
+    hasSubmitted && !lantaiTrimmed
       ? "Lantai wajib diisi"
       : hasSubmitted && !isLantaiValid
-      ? "Lantai harus berupa angka bulat minimal 1"
+      ? 'Lantai harus berupa angka minimal 1, "Basement", atau "Rooftop"'
       : "";
 
-  const kapasitasNum = parseInt(kapasitas.trim(), 10);
-  const isKapasitasValid = !isNaN(kapasitasNum) && kapasitasNum >= 1;
-  const kapasitasError =
-    hasSubmitted && !kapasitas.trim()
-      ? "Kapasitas wajib diisi"
-      : hasSubmitted && !isKapasitasValid
-      ? "Kapasitas harus berupa angka minimal 1"
-      : "";
+  const parsedKapasitas = parseCapacityInput(kapasitas);
+  const isKapasitasValid = parsedKapasitas.value !== null;
+  const kapasitasError = hasSubmitted ? parsedKapasitas.error : "";
 
   const isFormValid = isNamaValid && isLantaiValid && isKapasitasValid;
 
@@ -220,15 +222,21 @@ function RoomAddFormContent({
     const finalGambar = fotoPreview || "/images/ruang1.jpg";
     const generatedId = `room-${Date.now()}`;
 
+    const lantaiFinal: string | number = isBasement
+      ? "Basement"
+      : isRooftop
+      ? "Rooftop"
+      : lantaiNum;
+
     const newRoom: Ruangan = {
       id: generatedId,
       nama: roomName,
       name: roomName,
       gedung: defaultGedung,
-      lantai: lantaiNum,
-      kapasitas: kapasitasNum,
-      min: kapasitasNum,
-      max: kapasitasNum,
+      lantai: lantaiFinal,
+      kapasitas: parsedKapasitas.value!.max,
+      min: parsedKapasitas.value!.min,
+      max: parsedKapasitas.value!.max,
       gambar: finalGambar,
       imageUrl: finalGambar,
       deskripsi: deskripsi.trim(),
@@ -328,11 +336,10 @@ function RoomAddFormContent({
               </label>
               <input
                 id="add-lantai"
-                type="number"
-                min="1"
+                type="text"
                 value={lantai}
                 onChange={(e) => setLantai(e.target.value)}
-                placeholder="Ketik disini"
+                placeholder="Contoh: 1, Basement, atau Rooftop"
                 className={`h-[38px] w-full rounded-md border px-3.5 text-[13px] text-gray-800 placeholder:text-gray-400 outline-none transition-colors ${
                   lantaiError
                     ? "border-red-500 focus:border-red-500"
@@ -354,11 +361,10 @@ function RoomAddFormContent({
               </label>
               <input
                 id="add-kapasitas"
-                type="number"
-                min="1"
+                type="text"
                 value={kapasitas}
                 onChange={(e) => setKapasitas(e.target.value)}
-                placeholder="Ketik disini"
+                placeholder="Contoh: 70 atau 70-80"
                 className={`h-[38px] w-full rounded-md border px-3.5 text-[13px] text-gray-800 placeholder:text-gray-400 outline-none transition-colors ${
                   kapasitasError
                     ? "border-red-500 focus:border-red-500"

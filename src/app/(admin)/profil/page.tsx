@@ -70,12 +70,15 @@ export default function ProfilPage() {
         buildings.find((b) => b.id === profile.buildingId) ||
         null;
 
+      const matchedName = (matchedBuilding?.name || "").trim().toLowerCase();
+      const cabangLabel = matchedName === "dieng" ? "Dieng" : "Veteran";
+
       setProfileData({
         namaDepan: profile.firstName || "",
         namaBelakang: profile.lastName || "",
         email: profile.email || "",
         buildingId: profile.buildingId ?? null,
-        cabangVokasi: matchedBuilding?.name || "Veteran",
+        cabangVokasi: cabangLabel,
       });
       setProfilePhoto(profile.profileImageUrl || "/images/avatar.jpg");
     },

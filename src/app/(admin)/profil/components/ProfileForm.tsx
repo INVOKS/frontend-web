@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { FaChevronDown, FaChevronUp, FaLock, FaPencilAlt, FaSave } from "react-icons/fa";
 
 export type AdminProfileData = {
@@ -21,7 +22,7 @@ type ProfileFormProps = {
   buildingOptions?: BuildingOption[];
   isSaving?: boolean;
   onSave: (data: AdminProfileData) => Promise<boolean | void> | boolean | void;
-  onOpenChangePassword: () => void;
+  onOpenChangePassword?: () => void;
 };
 
 export default function ProfileForm({
@@ -41,11 +42,17 @@ export default function ProfileForm({
   const [isCabangOpen, setIsCabangOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const fallbackOptions: BuildingOption[] = [
-    { id: 1, name: "Veteran" },
-    { id: 2, name: "Dieng" },
+  const veteranBuilding = buildingOptions.find((b) =>
+    ["veteran", "kp"].includes(b.name.trim().toLowerCase())
+  );
+  const diengBuilding = buildingOptions.find(
+    (b) => b.name.trim().toLowerCase() === "dieng"
+  );
+
+  const cabangOptions: BuildingOption[] = [
+    { id: veteranBuilding?.id ?? 1, name: "Veteran" },
+    { id: diengBuilding?.id ?? 2, name: "Dieng" },
   ];
-  const cabangOptions = buildingOptions.length > 0 ? buildingOptions : fallbackOptions;
 
   // Klik di luar dropdown untuk menutup
   useEffect(() => {
@@ -197,18 +204,18 @@ export default function ProfileForm({
           </div>
         </div>
 
-        {/* Baris 3 Kolom 1: Tombol Ubah Password (Sesuai Image 1 & Image 2) */}
+        {/* Baris 3 Kolom 1: Tombol Ubah Kata Sandi */}
         <div className="flex flex-col">
-          <button
-            type="button"
-            onClick={onOpenChangePassword}
-            className="flex h-[46px] w-full max-w-[280px] items-center gap-3 rounded-lg border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-800 shadow-xs transition hover:border-gray-600 hover:bg-gray-50 active:scale-98"
+          <Link
+            href="/profil/ubah-kata-sandi"
+            onClick={() => onOpenChangePassword?.()}
+            className="flex h-[46px] w-full max-w-[280px] cursor-pointer items-center gap-3 rounded-lg border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-800 shadow-xs transition hover:border-gray-600 hover:bg-gray-50 active:scale-98"
           >
             <div className="flex size-6 items-center justify-center rounded-full bg-blue-100 text-[#006199]">
               <FaLock className="size-3" />
             </div>
-            <span>Ubah password</span>
-          </button>
+            <span>Ubah kata sandi</span>
+          </Link>
         </div>
       </div>
     </div>

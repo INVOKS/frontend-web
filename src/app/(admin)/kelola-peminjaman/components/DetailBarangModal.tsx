@@ -200,13 +200,16 @@ export default function DetailBarangModal({
                       : "Status peminjaman";
 
                   return (
-                    <div key={idx} className="flex items-center gap-2.5">
-                      {/* Timeline dot & line */}
-                      <div className="relative flex flex-col items-center self-stretch">
-                        <span className="mt-[15px] size-2 rounded-full bg-gray-700 shrink-0 z-10" />
-                        {idx < (data.detailBarang?.length ?? 0) - 1 && (
-                          <span className="flex-1 w-px bg-gray-300 mt-1" />
+                    <div key={idx} className="flex items-center gap-3">
+                      {/* Timeline dot & continuous vertical line */}
+                      <div className="relative flex w-3 items-center justify-center self-stretch shrink-0">
+                        {idx > 0 && (
+                          <span className="absolute top-0 bottom-1/2 left-1/2 -translate-x-1/2 w-px bg-gray-400" />
                         )}
+                        {idx < (data.detailBarang?.length ?? 0) - 1 && (
+                          <span className="absolute top-1/2 -bottom-2.5 left-1/2 -translate-x-1/2 w-px bg-gray-400" />
+                        )}
+                        <span className="relative z-10 size-2 rounded-full bg-gray-800 shrink-0" />
                       </div>
 
                       {/* Card Item Barang */}
@@ -236,13 +239,13 @@ export default function DetailBarangModal({
                         <div className="relative">
                           <button
                             type="button"
-                            disabled={isSubmitting || currentStatus === "dikembalikan"}
+                            disabled={isSubmitting || !isSelesai}
                             onClick={() =>
                               setOpenDropdownIdx(
                                 isDropdownOpen ? null : idx
                               )
                             }
-                            className={`flex items-center justify-between gap-2 min-w-[135px] h-[32px] px-3 border rounded text-[11px] font-medium transition-colors bg-white focus:outline-none disabled:opacity-70 ${
+                            className={`flex items-center justify-between gap-2 min-w-[135px] h-[32px] px-3 border rounded text-[11px] font-medium transition-colors bg-white focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
                               isDropdownOpen
                                 ? "border-gray-800 ring-1 ring-gray-800 text-gray-900"
                                 : "border-gray-300 hover:border-gray-400 text-gray-700"
@@ -251,7 +254,7 @@ export default function DetailBarangModal({
                             <span className="truncate">
                               {displayStatusLabel}
                             </span>
-                            {currentStatus !== "dikembalikan" &&
+                            {isSelesai &&
                               (isDropdownOpen ? (
                                 <FaChevronUp className="text-[10px] text-gray-600 shrink-0" />
                               ) : (
