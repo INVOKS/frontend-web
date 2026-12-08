@@ -50,7 +50,7 @@ function RoomEditFormContent({
   const [newFasilitasInput, setNewFasilitasInput] = useState("");
 
   // State gambar: preview URL (blobURL atau path asli) + File asli
-  const originalGambar = room.gambar || room.imageUrl || "/images/ruangan.jpg";
+  const originalGambar = room.gambar || room.imageUrl || "/images/ruang1.jpg";
   const [gambarPreview, setGambarPreview] = useState<string>(originalGambar);
   const [gambarFile, setGambarFile] = useState<File | null>(null);
   const [isHoveringImage, setIsHoveringImage] = useState(false);

@@ -6,7 +6,7 @@ type RoomCardProps = {
   name: string;          // "Ruang 101"
   capacityMin: number;   // 80
   capacityMax: number;   // 100
-  imageUrl?: string;     // default "/images/ruangan.jpg"
+  imageUrl?: string;     // default "/images/ruang1.jpg"
   onClick?: () => void;
 };
 
@@ -14,7 +14,7 @@ export default function RoomCard({
   name,
   capacityMin,
   capacityMax,
-  imageUrl = "/images/ruangan.jpg",
+  imageUrl = "/images/ruang1.jpg",
   onClick,
 }: RoomCardProps) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

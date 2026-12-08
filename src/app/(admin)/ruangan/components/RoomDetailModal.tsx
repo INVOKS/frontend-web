@@ -119,7 +119,7 @@ export default function RoomDetailModal({
             {/* Foto Ruangan */}
             <div className="relative h-[200px] w-full overflow-hidden rounded-[16px] bg-gray-100 sm:h-[220px]">
               <Image
-                src={room.gambar || room.imageUrl || "/images/ruangan.jpg"}
+                src={room.gambar || room.imageUrl || "/images/ruang1.jpg"}
                 alt={room.nama || room.name || "Ruangan"}
                 fill
                 sizes="(max-width: 768px) 100vw, 420px"
